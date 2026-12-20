@@ -1,53 +1,113 @@
 import React, { useState } from 'react';
-import type { Game } from '../types';
-import { GameCard } from './GameCard';
-import { TrailerModal } from './TrailerModal';
-import { Flame } from 'lucide-react';
+import type { EnrichedGame, RecommendationResult, UserFeedbackType } from '../core/types.ts';
+import type { ApiRecommendationResponse } from '../utils/api.ts';
+import { GameCard } from './GameCard.tsx';
+import { CompareModal } from './CompareModal.tsx';
+import { getTranslations, type AppLocale } from '../utils/i18n.ts';
+import { Scale, RotateCcw, Database } from 'lucide-react';
 
 interface Props {
-  games: Game[];
-  loading: boolean;
+  response: ApiRecommendationResponse;
+  locale: AppLocale;
+  favorites: number[];
+  feedbackMap: Record<number, UserFeedbackType>;
   onReset: () => void;
+  onOpenDetails: (game: EnrichedGame, rec?: RecommendationResult) => void;
+  onWatchTrailer: (clipUrl: string | null, fallbackUrl: string | null, title: string) => void;
+  onToggleFavorite: (gameId: number) => void;
+  onFeedback: (gameId: number, type: UserFeedbackType) => void;
 }
 
-export const Results: React.FC<Props> = ({ games, loading, onReset }) => {
-  const [activeClip, setActiveClip] = useState<string | null>(null);
+export const Results: React.FC<Props> = ({
+  response,
+  locale,
+  favorites,
+  feedbackMap,
+  onReset,
+  onOpenDetails,
+  onWatchTrailer,
+  onToggleFavorite,
+  onFeedback,
+}) => {
+  const t = getTranslations(locale);
+  const [compareIds, setCompareIds] = useState<number[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '64px 32px', maxWidth: '400px', margin: '0 auto' }}>
-        <Flame size={64} className="text-amber" style={{ animation: 'pulse 1.5s infinite' }} />
-        <style>{`
-          @keyframes pulse {
-            0% { transform: scale(0.95); opacity: 0.8; }
-            50% { transform: scale(1.1); opacity: 1; filter: drop-shadow(0 0 20px rgba(245,158,11,0.6)); }
-            100% { transform: scale(0.95); opacity: 0.8; }
-          }
-        `}</style>
-        <p className="text-muted mt-4 animate-fade-in" style={{ marginTop: '24px', fontSize: '1.2rem', letterSpacing: '0.05em' }}>Forging your destiny...</p>
-      </div>
-    );
-  }
+  const toggleCompare = (gameId: number) => {
+    setCompareIds(prev => {
+      if (prev.includes(gameId)) return prev.filter(id => id !== gameId);
+      if (prev.length >= 3) return [...prev.slice(1), gameId];
+      return [...prev, gameId];
+    });
+  };
+
+  const compareItems = response.results.filter(r => compareIds.includes(r.game.id));
 
   return (
-    <div style={{ width: '100%', maxWidth: '1100px', margin: '0 auto' }}>
-      <h2 className="text-xl font-bold mb-6 text-amber text-center animate-fade-in" style={{ fontSize: '2rem', marginBottom: '40px', letterSpacing: '0.05em' }}>Destined Journeys</h2>
-      
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '32px', marginBottom: '48px' }}>
-        {games.map((g, idx) => (
-           <div key={g.id} className={`delay-${(idx + 1) * 100}`}>
-              <GameCard game={g} onWatchTrailer={setActiveClip} />
-           </div>
-        ))}
+    <div style={{ width: '100%', maxWidth: '1180px', margin: '0 auto' }}>
+      <div className="glass-panel mb-6" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h2 className="text-amber" style={{ margin: 0, fontSize: '1.5rem' }}>
+            {response.results.length > 0 ? t.resultsFound : t.resultsEmpty}
+          </h2>
+          <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+            <span>{t.analyzed}: {response.totalCandidates}</span>
+            <span>{t.excluded}: {response.excludedCount}</span>
+            <span>{t.belowThreshold}: {response.belowThresholdCount}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Database size={12} /> {response.mode === 'backend_sqlite' ? 'SQLite API' : 'Local cache'}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          {compareIds.length >= 2 && (
+            <button type="button" className="glass-button active" onClick={() => setShowCompare(true)}>
+              <Scale size={15} /> {t.compare} ({compareIds.length})
+            </button>
+          )}
+          <button type="button" className="glass-button" onClick={onReset}>
+            <RotateCcw size={15} /> {t.editRequest}
+          </button>
+        </div>
       </div>
 
-      <div style={{ textAlign: 'center' }}>
-        <button className="glass-button animate-fade-in delay-300" onClick={onReset} style={{ padding: '16px 48px', fontSize: '1.2rem' }}>
-          Seek Another Path
-        </button>
-      </div>
+      {response.message && (
+        <div className="glass-panel mb-6" style={{ textAlign: 'center', color: '#e2e8f0', padding: '28px' }}>
+          <p style={{ margin: 0, fontSize: '1rem' }}>{response.message}</p>
+          {Object.keys(response.exclusionReasonsSummary).length > 0 && (
+            <div style={{ marginTop: '12px', fontSize: '0.82rem', color: '#94a3b8' }}>
+              Причины отсева:{' '}
+              {Object.entries(response.exclusionReasonsSummary)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(' · ')}
+            </div>
+          )}
+        </div>
+      )}
 
-      {activeClip && <TrailerModal clipUrl={activeClip} onClose={() => setActiveClip(null)} />}
+      {response.results.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '24px', marginBottom: '36px' }}>
+          {response.results.map(rec => (
+            <GameCard
+              key={rec.game.id}
+              game={rec.game}
+              locale={locale}
+              recommendation={rec}
+              isFavorite={favorites.includes(rec.game.id)}
+              selectedForCompare={compareIds.includes(rec.game.id)}
+              feedback={feedbackMap[rec.game.id]}
+              onOpenDetails={onOpenDetails}
+              onWatchTrailer={onWatchTrailer}
+              onToggleFavorite={onToggleFavorite}
+              onToggleCompare={toggleCompare}
+              onFeedback={onFeedback}
+            />
+          ))}
+        </div>
+      )}
+
+      {showCompare && <CompareModal items={compareItems} locale={locale} onClose={() => setShowCompare(false)} />}
     </div>
   );
 };

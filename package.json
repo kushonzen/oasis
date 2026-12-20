@@ -6,6 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "server": "node --experimental-strip-types server/index.ts",
+    "migrate": "node --experimental-strip-types server/db/migrate.ts",
+    "sync": "node --experimental-strip-types server/scripts/sync.ts",
+    "enrich:rawg": "node --experimental-strip-types server/scripts/enrichRawg.ts",
+    "test": "node --experimental-strip-types --test tests/oasis.test.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },
