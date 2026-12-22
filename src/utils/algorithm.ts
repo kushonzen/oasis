@@ -1,53 +1,68 @@
-import type { Game, UserMetrics, Atmosphere } from '../types';
+import type { Atmosphere, EnrichedGame, LegacyGame, UserMetrics } from '../core/types.ts';
+import {
+  recommendGames,
+  scoreGamesLegacy,
+  ALGORITHM_VERSION,
+  DEFAULT_GROUP_WEIGHTS,
+  DEFAULT_HARD_CONSTRAINTS,
+  jaccardSimilarity,
+  recallOverlap,
+} from '../core/recommendationEngine.ts';
+import { enrichLegacyGame } from '../core/semanticEnrichment.ts';
 
-interface AtmosphereBoosts {
-  [key: string]: string[]; 
-}
-
-const boosts: Record<Atmosphere, AtmosphereBoosts> = {
-  morning: { boost: ['relaxing', 'casual', 'puzzle', 'exploration', 'indie', 'family'] },
-  day: { boost: ['atmospheric', 'story rich', 'mystery', 'adventure', 'strategy'] },
-  night: { boost: ['dark fantasy', 'survival', 'rpg', 'horror', 'action', 'shooter'] },
+export {
+  recommendGames,
+  scoreGamesLegacy,
+  ALGORITHM_VERSION,
+  DEFAULT_GROUP_WEIGHTS,
+  DEFAULT_HARD_CONSTRAINTS,
+  jaccardSimilarity,
+  recallOverlap,
 };
 
-export function scoreGames(games: Game[], user: UserMetrics, atmosphere: Atmosphere): Game[] {
-  let candidates = games;
-  if (user.pausabilityRequired) {
-    candidates = candidates.filter(g => g.isPausable);
-  }
-
-  const wEnergy = 2.0;
-  const wNarrative = 1.8;
-  const wDuration = 1.0;
-  const wSocial = 1.5;
-  const wControl = 1.2;
-
-  candidates.forEach(g => {
-    let penalty = 0;
-
-    penalty += wEnergy * Math.abs(g.energyLevel - user.energyLevel);
-
-    const userNarrativeScore = user.narrativeFocus === 'narrative' ? 1 : 0;
-    const gameNarrativeScore = g.narrativeFocus === 'narrative' ? 1 : 0;
-    penalty += wNarrative * Math.abs(gameNarrativeScore - userNarrativeScore);
-
-    penalty += wDuration * Math.abs(g.sessionDuration - user.sessionDuration);
-
-    penalty += wSocial * Math.abs(g.socialInteraction - user.socialInteraction);
-
-    penalty += wControl * Math.abs(g.physicalControl - user.physicalControl);
-
-    const currentBoosts = boosts[atmosphere].boost;
-    let atmosphereBonus = 0;
-    
-    currentBoosts.forEach(tag => {
-      if (g.tags.includes(tag) || g.genres.includes(tag)) {
-        atmosphereBonus += 0.5; 
-      }
-    });
-
-    g.penaltyScore = Math.max(0, penalty - atmosphereBonus);
+/**
+ * Backward-compatible non-mutating wrapper preserving the original signature.
+ * Internally converts legacy inputs to the modernized recommendation engine.
+ */
+export function scoreGames(games: LegacyGame[], user: UserMetrics, atmosphere: Atmosphere): EnrichedGame[] {
+  const enriched: EnrichedGame[] = games.map(g => enrichLegacyGame(g));
+  const minutesMap = [25, 45, 70, 95, 130];
+  const output = recommendGames(enriched, {
+    preferences: {
+      favoriteGameIds: [],
+      favoriteGenres: [],
+      dislikedGenres: [],
+      preferredMechanics: [],
+      favoriteSettings: [],
+      platforms: [],
+      pcSpecs: null,
+      preferredLanguages: [],
+      preferredDifficulty: null,
+    },
+    context: {
+      currentMood: null,
+      desiredEmotions: [],
+      energyLevel: user.energyLevel,
+      fatigueLevel: null,
+      desireToRelax: user.energyLevel <= 2 ? 0.75 : null,
+      desireForAdrenaline: user.energyLevel >= 4 ? 0.75 : null,
+      desireToEscape: null,
+      availableMinutes: minutesMap[Math.max(0, Math.min(4, user.sessionDuration - 1))],
+      budgetMax: null,
+      budgetCurrency: 'USD',
+      socialMode: user.socialInteraction === 1 ? 'solo' : user.socialInteraction === 2 ? 'coop' : 'multiplayer',
+      readyForComplexity: null,
+      pausabilityRequired: user.pausabilityRequired,
+      narrativeFocus: user.narrativeFocus,
+      physicalControl: user.physicalControl,
+      atmosphere,
+    },
+    hardConstraints: {
+      requirePausable: user.pausabilityRequired,
+      minRelevanceScore: 0,
+    },
+    limit: 3,
   });
 
-  return candidates.sort((a, b) => (a.penaltyScore || 0) - (b.penaltyScore || 0)).slice(0, 3);
+  return output.results.map(r => r.game);
 }

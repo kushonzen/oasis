@@ -1,0 +1,445 @@
+/**
+ * OASIS Core Domain Types
+ * Strictly typed, zero-runtime-overhead, erasableSyntaxOnly-compatible.
+ */
+
+export type Atmosphere = 'morning' | 'day' | 'night';
+
+export type Locale = 'ru' | 'uk' | 'en';
+
+export type EnrichmentMethod = 'deterministic' | 'llm' | 'source_direct' | 'derived';
+
+export interface ProvenanceMeta {
+  source: string;
+  method: EnrichmentMethod;
+  confidence: number; // 0..1
+  processedAt: string; // ISO-8601
+  modelVersion: string;
+}
+
+export interface TrackedValue<T> {
+  value: T;
+  meta: ProvenanceMeta;
+}
+
+/**
+ * Legacy shape preserved for backward compatibility with src/data/games.json
+ * and comparison tests against the original algorithm.
+ */
+export interface UserMetrics {
+  energyLevel: number; // 1-5
+  narrativeFocus: 'narrative' | 'gameplay';
+  sessionDuration: number; // 1-5
+  pausabilityRequired: boolean;
+  socialInteraction: number; // 1 (solo), 2 (co-op/async), 3 (multi)
+  physicalControl: number; // 1 (mouse/casual), 2 (controller), 3 (kbm full)
+}
+
+export interface LegacyGame {
+  id: number;
+  name: string;
+  background_image: string;
+  tags: string[];
+  genres: string[];
+  clip: string | null;
+  slug: string;
+
+  energyLevel: number;
+  narrativeFocus: 'narrative' | 'gameplay';
+  sessionDuration: number;
+  isPausable: boolean;
+  socialInteraction: number;
+  physicalControl: number;
+
+  penaltyScore?: number;
+}
+
+// ============================================================================
+// Emotional Profiling (Section 7)
+// ============================================================================
+
+export type CoreEmotionalTraitKey =
+  | 'relaxing'
+  | 'dynamism'
+  | 'tension'
+  | 'emotionalIntensity'
+  | 'atmospheric'
+  | 'coziness'
+  | 'darkness'
+  | 'humor'
+  | 'nostalgia'
+  | 'senseOfAdventure'
+  | 'immersion'
+  | 'intellectualLoad'
+  | 'concentrationRequired'
+  | 'competitiveStress'
+  | 'emotionalWeight'
+  | 'frustration'
+  | 'senseOfAchievement'
+  | 'creativeFreedom'
+  | 'socialEngagement'
+  | 'explorationFreedom';
+
+export interface EmotionalTraitDefinition {
+  key: string;
+  group: 'pace' | 'tone' | 'cognition' | 'agency' | 'social';
+  label: Record<Locale, string>;
+  description: Record<Locale, string>;
+  /** Correlation cluster used to prevent double-counting highly correlated traits */
+  correlationCluster?: string;
+}
+
+/**
+ * Values in [0, 1] describing expected gameplay experience
+ * (NOT a medical or guaranteed psychological effect).
+ * Open index signature allows adding new traits without modifying the algorithm.
+ */
+export type EmotionalTraitVector = Partial<Record<CoreEmotionalTraitKey, number>> & Record<string, number | undefined>;
+
+export interface EmotionalGameProfile {
+  traits: EmotionalTraitVector;
+  provenance: Record<string, ProvenanceMeta>;
+  overallConfidence: number; // 0..1
+  modelVersion: string;
+  processedAt: string;
+}
+
+// ============================================================================
+// Extended Game Entities (Section 5 & Section 13)
+// ============================================================================
+
+export type ControlType = 'mouse_only' | 'keyboard_mouse' | 'controller' | 'touch' | 'vr';
+export type PlatformName = 'pc' | 'playstation' | 'xbox' | 'nintendo' | 'macos' | 'linux' | 'mobile' | 'web';
+export type MonetizationModel = 'free' | 'buy_to_play' | 'freemium' | 'subscription' | 'unknown';
+export type SocialMode = 'solo' | 'coop' | 'multiplayer' | 'hybrid';
+
+export interface SystemRequirements {
+  platform: PlatformName;
+  tier: 'minimum' | 'recommended';
+  os?: string | null;
+  cpu?: string | null;
+  ramGb?: number | null;
+  gpu?: string | null;
+  storageGb?: number | null;
+  rawText?: string | null;
+}
+
+export interface GamePrice {
+  store: string;
+  url: string;
+  currency: string;
+  amount: number | null;
+  discountPercent: number | null;
+  isFree: boolean;
+  region: string;
+  monetization: MonetizationModel;
+  updatedAt: string;
+}
+
+export interface GameMediaItem {
+  type: 'cover' | 'logo' | 'background' | 'screenshot' | 'concept_art' | 'trailer' | 'gameplay_video';
+  url: string;
+  thumbnailUrl?: string | null;
+  source: string;
+  caption?: string | null;
+}
+
+export interface SoundtrackEntry {
+  title: string;
+  platform: string;
+  url: string;
+  artist?: string | null;
+  previewUrl?: string | null; // Only licensed/permitted previews
+  source: string;
+}
+
+export interface GameReviewSummary {
+  totalReviews: number;
+  positiveRatio: number | null; // 0..1
+  contradictionIndex: number | null; // 0..1 (higher = polarized opinions)
+  reliabilityScore: number; // 0..1
+  aspects: {
+    atmosphere?: number | null;
+    story?: number | null;
+    difficulty?: number | null;
+    emotionalImpact?: number | null;
+    relaxing?: number | null;
+    tension?: number | null;
+    coopQuality?: number | null;
+    performance?: number | null;
+  };
+  strengths: string[];
+  weaknesses: string[];
+  isAutoGeneratedSummary: boolean;
+  source: string;
+  updatedAt: string;
+}
+
+export interface GameMetrics {
+  /** Normalized 0..1 (null when truly unknown) */
+  difficulty: number | null;
+  dynamism: number | null;
+  narrativeDepth: number | null;
+  openWorld: boolean | null;
+  freedomOfAction: number | null;
+  linearity: number | null;
+  replayability: number | null;
+  /** Average session length in minutes, null if unknown */
+  sessionLengthMinutes: number | null;
+  /** Main story completion hours (e.g. from HowLongToBeat), null if unknown */
+  completionHoursMain: number | null;
+  completionHoursFull: number | null;
+  isPausable: boolean | null;
+  singleplayer: boolean | null;
+  multiplayer: boolean | null;
+  coop: boolean | null;
+  competitive: boolean | null;
+  controlTypes: ControlType[];
+  /** Legacy compatibility fields */
+  energyLevel: number; // 1-5
+  narrativeFocus: 'narrative' | 'gameplay';
+  sessionDuration: number; // 1-5
+  socialInteraction: number; // 1-3
+  physicalControl: number; // 1-3
+}
+
+export interface EnrichedGame extends LegacyGame {
+  description?: string | null;
+  releaseDate?: string | null;
+  developers: string[];
+  publishers: string[];
+  series?: string | null;
+  subgenres: string[];
+  mechanics: string[];
+  settings: string[];
+  themes: string[];
+  ageRating?: string | null;
+  languages: string[];
+  rating?: number | null; // 0..5 or normalized
+  ratingsCount?: number | null;
+  metacritic?: number | null;
+  platforms: PlatformName[];
+  systemRequirements: SystemRequirements[];
+  prices: GamePrice[];
+  media: GameMediaItem[];
+  soundtracks: SoundtrackEntry[];
+  reviewSummary: GameReviewSummary | null;
+  metrics: GameMetrics;
+  emotionalProfile: EmotionalGameProfile;
+  provenance: Record<string, ProvenanceMeta>;
+  dataCompleteness: number; // 0..1
+  dataConfidence: number; // 0..1
+  updatedAt?: string;
+}
+
+// ============================================================================
+// User Profile & Session Context (Section 9)
+// ============================================================================
+
+export type MoodPreset =
+  | 'stressed'
+  | 'tired'
+  | 'bored'
+  | 'calm'
+  | 'energetic'
+  | 'sad'
+  | 'focused'
+  | 'social'
+  | 'nostalgic'
+  | 'curious'
+  | 'neutral';
+
+export type DesiredEmotionPreset =
+  | 'relax'
+  | 'adrenaline'
+  | 'escape'
+  | 'catharsis'
+  | 'laugh'
+  | 'wonder'
+  | 'challenge'
+  | 'cozy'
+  | 'thrill'
+  | 'create'
+  | 'connect'
+  | 'nostalgia'
+  | 'think';
+
+export interface PcSpecs {
+  os?: string | null;
+  ramGb?: number | null;
+  storageGb?: number | null;
+  /** Rough GPU tier 1 (integrated) .. 5 (enthusiast) when user does not enter model */
+  gpuTier?: number | null;
+  gpuName?: string | null;
+  cpuName?: string | null;
+}
+
+export interface UserPreferences {
+  favoriteGameIds: number[];
+  favoriteGenres: string[];
+  dislikedGenres: string[];
+  preferredMechanics: string[];
+  favoriteSettings: string[];
+  platforms: PlatformName[];
+  pcSpecs: PcSpecs | null;
+  preferredLanguages: string[];
+  preferredDifficulty: number | null; // 0..1, null = skip
+}
+
+export interface SessionContext {
+  /** Current emotional state (distinct from desired experience!) */
+  currentMood: MoodPreset | null;
+  /** Desired emotional experience for THIS session */
+  desiredEmotions: DesiredEmotionPreset[];
+  /** Explicit optional target trait overrides in [0, 1] */
+  targetTraits?: EmotionalTraitVector;
+  energyLevel: number | null; // 1..5, null = skip
+  fatigueLevel: number | null; // 1..5, null = skip
+  desireToRelax: number | null; // 0..1, null = skip
+  desireForAdrenaline: number | null; // 0..1, null = skip
+  desireToEscape: number | null; // 0..1, null = skip
+  availableMinutes: number | null; // e.g. 20, 45, 90, 180, null = skip
+  budgetMax: number | null; // null = no limit / skip, 0 = free only
+  budgetCurrency: string;
+  socialMode: SocialMode | null; // null = skip
+  readyForComplexity: number | null; // 0..1, null = skip
+  pausabilityRequired: boolean;
+  narrativeFocus: 'narrative' | 'gameplay' | null; // null = skip
+  physicalControl: number | null; // 1..3, null = skip
+  maxAgeRating?: string | null;
+  atmosphere: Atmosphere;
+}
+
+export type CriterionGroup =
+  | 'emotional'
+  | 'gameplayPreferences'
+  | 'sessionContext'
+  | 'technical'
+  | 'commercial'
+  | 'social';
+
+export interface WeightConfig {
+  groups: Record<CriterionGroup, number>; // >= 0
+  criteria: Partial<Record<string, number>>; // >= 0 individual overrides
+}
+
+export interface HardConstraints {
+  requirePausable: boolean;
+  excludeDislikedGenres: boolean;
+  enforcePlatformCompatibility: boolean;
+  enforceBudget: boolean;
+  enforceHardwareMinimum: boolean;
+  enforceLanguage: boolean;
+  requireFreeOnly: boolean;
+  allowedSocialModes?: SocialMode[];
+  minRelevanceScore: number; // 0..100
+}
+
+export interface RecommendationRequest {
+  preferences: UserPreferences;
+  context: SessionContext;
+  weights?: Partial<{
+    groups: Partial<Record<CriterionGroup, number>>;
+    criteria: Partial<Record<string, number>>;
+  }>;
+  hardConstraints?: Partial<HardConstraints>;
+  limit?: number; // default 6, max 30
+  diversityFactor?: number; // 0..1 small penalty for identical primary genre repetition
+}
+
+// ============================================================================
+// Scoring & Explanation (Section 10, 11, 12)
+// ============================================================================
+
+export interface CriterionContribution {
+  key: string;
+  group: CriterionGroup;
+  label: string;
+  /** Raw weight applied */
+  weight: number;
+  /** Effective weight after cluster deduplication */
+  effectiveWeight: number;
+  /** Normalized mismatch d_i in [0, 1], or null if unknown */
+  mismatch: number | null;
+  /** Match percentage (1 - d_i) * 100, or null if unknown */
+  matchScore: number | null;
+  /** Weighted mismatch contribution to D */
+  weightedMismatch: number;
+  status: 'matched' | 'partial' | 'mismatched' | 'unknown' | 'excluded';
+  detail?: string;
+}
+
+export interface HardConstraintFailure {
+  constraint: string;
+  reason: string;
+}
+
+export interface GroupScores {
+  emotional: number | null; // 0..100
+  gameplayPreferences: number | null;
+  sessionContext: number | null;
+  technical: number | null;
+  commercial: number | null;
+  social: number | null;
+}
+
+export interface RecommendationExplanation {
+  summary: string;
+  reasons: string[];
+  caveats: string[];
+  unknowns: string[];
+  moodDistinctionNote?: string;
+}
+
+export interface RecommendationResult {
+  game: EnrichedGame;
+  /** Normalized match score in [0, 100] (NOT a probability) */
+  matchScore: number;
+  /** Normalized distance D in [0, 1] before uncertainty/context adjustment */
+  rawDistance: number;
+  /** Final distance after bounded context adjustment & uncertainty penalty */
+  finalDistance: number;
+  uncertaintyPenalty: number; // >= 0
+  contextAdjustment: number; // bounded adjustment (<= 0.03)
+  dataCompleteness: number; // 0..1
+  dataConfidence: number; // 0..1
+  groupScores: GroupScores;
+  contributions: CriterionContribution[];
+  explanation: RecommendationExplanation;
+}
+
+export interface RecommendationPipelineOutput {
+  results: RecommendationResult[];
+  excludedCount: number;
+  belowThresholdCount: number;
+  exclusionReasonsSummary: Record<string, number>;
+  totalCandidates: number;
+  activeWeightSum: number;
+  targetEmotionalProfile: EmotionalTraitVector;
+  stagesExecuted: string[];
+  message?: string;
+  computedAt: string;
+  algorithmVersion: string;
+}
+
+// ============================================================================
+// Feedback & Persistence (Section 17)
+// ============================================================================
+
+export type UserFeedbackType =
+  | 'liked'
+  | 'disliked'
+  | 'already_played'
+  | 'want_to_play'
+  | 'mood_mismatch'
+  | 'preference_mismatch';
+
+export interface UserFeedbackRecord {
+  id?: string;
+  userId?: string | null;
+  sessionId?: string | null;
+  gameId: number;
+  feedbackType: UserFeedbackType;
+  note?: string | null;
+  createdAt: string;
+}
