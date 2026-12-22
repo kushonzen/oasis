@@ -30,11 +30,6 @@ export interface SemanticInput {
   existingRatingsCount?: number | null;
 }
 
-/**
- * Optional LLM client interface for Semantic Enrichment Mode 2.
- * Implementations MUST run offline/server-side during batch enrichment
- * and treat all external game texts as untrusted data.
- */
 export interface LlmEnrichmentClient {
   modelVersion: string;
   analyze(prompt: string, systemPrompt: string): Promise<string>;
@@ -371,7 +366,6 @@ function scoreTraitDeterministic(
     }
     if (matchedCount > 0) {
       hits += matchedCount;
-      // Diminishing returns prevent correlated synonym tags from saturating blindly
       const factor = Math.min(1.35, 0.72 + 0.25 * matchedCount);
       score += pos.weight * factor;
     }
@@ -394,6 +388,7 @@ function scoreTraitDeterministic(
   return { value: Math.round(clamp01(score) * 1000) / 1000, hits, confidence };
 }
 
+// строим эмоциональный профиль по словарям и правилам
 export function buildDeterministicEmotionalProfile(
   input: SemanticInput,
   nowIso: string = new Date().toISOString()
@@ -440,10 +435,6 @@ export function buildDeterministicEmotionalProfile(
   };
 }
 
-/**
- * Mode 2: Optional LLM semantic enrichment with strict untrusted-data framing.
- * Falls back cleanly to deterministic profile on missing client or invalid output.
- */
 export async function buildLlmEmotionalProfile(
   input: SemanticInput,
   client: LlmEnrichmentClient | null | undefined,
@@ -461,7 +452,6 @@ export async function buildLlmEmotionalProfile(
     `Allowed keys: ${traitKeys.join(', ')}.`,
   ].join(' ');
 
-  // Neutralize delimiter injection attempts in untrusted descriptions/reviews
   const sanitize = (s: string) => s.replace(/<\/?GAME_DATA>/gi, '').slice(0, 2000);
   const safePayload = sanitize(
     JSON.stringify({
@@ -489,7 +479,6 @@ export async function buildLlmEmotionalProfile(
       const candidate = parsed[key];
       if (typeof candidate === 'number' && Number.isFinite(candidate)) {
         const clamped = Math.round(clamp01(candidate) * 1000) / 1000;
-        // Blend lightly with deterministic baseline (75% LLM / 25% baseline) for stability
         const blended =
           typeof baseline.traits[key] === 'number'
             ? Math.round((clamped * 0.75 + baseline.traits[key]! * 0.25) * 1000) / 1000
@@ -575,7 +564,6 @@ export function inferGameMetrics(
     exact.has('battle royale') ||
     exact.has('moba');
 
-  // Fix legacy bug where GTA V (singleplayer + multiplayer) was marked non-pausable
   let isPausable: boolean | null = null;
   if (hasSingleplayer) isPausable = true;
   else if (hasMultiplayer && !hasSingleplayer) isPausable = false;
@@ -591,7 +579,6 @@ export function inferGameMetrics(
 
   const controlTypes = inferControlTypes(exact, text);
 
-  // Derived gameplay metrics (0..1)
   const dynamism = emotionalProfile.traits.dynamism ?? null;
   const narrativeDepth =
     exact.has('story rich') || exact.has('visual novel') || exact.has('choices matter')
@@ -635,7 +622,6 @@ export function inferGameMetrics(
       ? 0.22
       : null;
 
-  // Estimate session duration in minutes ONLY as soft derived heuristic (marked derived in provenance)
   let sessionLengthMinutes: number | null = null;
   if (exact.has('short') || exact.has('arcade') || exact.has('casual')) sessionLengthMinutes = 25;
   else if (exact.has('puzzle') || exact.has('roguelite') || exact.has('roguelike') || exact.has('racing') || exact.has('fighting')) sessionLengthMinutes = 40;
@@ -644,7 +630,6 @@ export function inferGameMetrics(
   else if (exact.has('strategy') || exact.has('simulation') || exact.has('city builder')) sessionLengthMinutes = 90;
   else if (exact.has('rpg') || exact.has('open world') || exact.has('grand strategy')) sessionLengthMinutes = 110;
 
-  // Improved legacy-compatible energy level (1..5) derived from continuous dynamism
   const energyLevel =
     dynamism !== null
       ? Math.max(1, Math.min(5, Math.round(1 + dynamism * 4)))
@@ -699,10 +684,6 @@ export function inferGameMetrics(
   };
 }
 
-/**
- * Computes data completeness (0..1) honestly based on which real fields are actually present.
- * Missing data (price, system requirements, HLTB, reviews, trailer) lowers completeness transparently.
- */
 export function computeDataCompleteness(game: Partial<EnrichedGame>): number {
   const checks: Array<{ present: boolean; weight: number }> = [
     { present: Boolean(game.name), weight: 1 },
@@ -728,9 +709,6 @@ export function computeDataCompleteness(game: Partial<EnrichedGame>): number {
   return Math.round((present / total) * 1000) / 1000;
 }
 
-/**
- * Enriches a legacy game record from src/data/games.json without fabricating unavailable data.
- */
 export function enrichLegacyGame(
   legacy: LegacyGame,
   nowIso: string = new Date().toISOString()
@@ -794,7 +772,6 @@ export function enrichLegacyGame(
     },
   };
 
-  // Detect free-to-play signal ONLY when explicitly tagged in real RAWG data
   const prices = exact.has('free to play')
     ? [
         {
@@ -811,7 +788,6 @@ export function enrichLegacyGame(
       ]
     : [];
 
-  // Infer VR / Steam-hint only where unambiguous; do NOT fabricate PC specs
   const platforms: PlatformName[] = [];
   if (exact.has('steam achievements') || exact.has('steam cloud') || exact.has('steam-trading-cards') || exact.has('steam workshop')) {
     platforms.push('pc');
@@ -871,7 +847,6 @@ export function enrichLegacyGame(
   };
 
   enriched.dataCompleteness = computeDataCompleteness(enriched);
-  // Combine completeness & enrichment confidence cleanly
   enriched.dataConfidence = Math.round(
     (emotionalProfile.overallConfidence * 0.65 + enriched.dataCompleteness * 0.35) * 1000
   ) / 1000;

@@ -5,14 +5,6 @@ interface Props {
   atmosphere: Atmosphere;
 }
 
-/**
- * Lightweight pure-CSS ambient particle overlay matching each atmosphere:
- * - morning: soft golden dust/pollen motes drifting upward
- * - day: subtle diagonal rain streaks
- * - night: warm drifting campfire embers
- *
- * Strictly pointer-events: none and GPU-composited (transform/opacity only).
- */
 export const AmbientOverlay: React.FC<Props> = ({ atmosphere }) => {
   const particles = useMemo(() => {
     const count = atmosphere === 'day' ? 28 : 18;

@@ -1,7 +1,6 @@
 export type AppLocale = 'uk' | 'en';
 
 export interface Translations {
-  // Header & Landing
   tagline: string;
   navRecommend: string;
   navCatalog: string;
@@ -9,12 +8,10 @@ export interface Translations {
   searching: string;
   loadingCatalog: string;
 
-  // Atmosphere
   morning: string;
   day: string;
   night: string;
 
-  // Questionnaire
   qTitle: string;
   qSubtitle: string;
   modeQuick: string;
@@ -74,7 +71,6 @@ export interface Translations {
   submitBtn: string;
   resetBtn: string;
 
-  // Results
   resultsFound: string;
   resultsEmpty: string;
   analyzed: string;
@@ -83,12 +79,10 @@ export interface Translations {
   compare: string;
   editRequest: string;
 
-  // Card
   pauseBadge: string;
   details: string;
   trailer: string;
 
-  // Catalog
   searchPlaceholder: string;
   allGenres: string;
   sortName: string;
@@ -104,7 +98,6 @@ export interface Translations {
   loadMore: string;
   loading: string;
 
-  // Profile
   profileTitle: string;
   clearAll: string;
   wishlistCount: string;

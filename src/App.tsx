@@ -64,7 +64,6 @@ function App() {
     try {
       localStorage.setItem('oasis_locale', next);
     } catch {
-      // Ignore storage errors
     }
   };
 
@@ -96,7 +95,6 @@ function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => getSavedAuthUser());
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
 
-  // Restore signed-in session and sync latest profile data from SQLite
   useEffect(() => {
     void authFetchMe().then(res => {
       if (!res) return;
@@ -122,7 +120,6 @@ function App() {
     setAuthUser(null);
   };
 
-  // Lightweight URL routing sync (supports Back/Forward and direct /game/:id links)
   const navigateTo = (tab: 'recommend' | 'catalog' | 'profile') => {
     setActiveTab(tab);
     setDetailState(null);
@@ -173,7 +170,6 @@ function App() {
     };
 
     window.addEventListener('popstate', handlePopState);
-    // Open direct /game/:id link on initial load
     if (window.location.pathname.match(/^\/game\/(\d+)$/)) {
       setIsIgnited(true);
       handlePopState();

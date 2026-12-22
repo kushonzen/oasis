@@ -3,7 +3,6 @@
 :root {
   --font-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --color-dark-bg: #0c0f14;
-  /* Warm campfire amber / brass instead of neon orange */
   --color-amber: #e2a44b;
   --color-amber-glow: rgba(226, 164, 75, 0.18);
   --color-glass-bg: rgba(13, 17, 23, 0.86);
@@ -37,7 +36,6 @@ body {
   flex-direction: column;
 }
 
-/* Background classes */
 .bg-layer {
   position: fixed;
   inset: -1%;
@@ -56,7 +54,6 @@ body {
   50% { transform: scale(1.035); }
 }
 
-/* Subtle Ambient Overlay (Morning motes / Day rain / Night campfire embers) */
 .ambient-layer {
   position: fixed;
   inset: 0;
@@ -134,7 +131,6 @@ body {
   opacity: 1;
 }
 
-/* Glass UI Elements */
 h1, h2, h3 {
   letter-spacing: -0.015em;
 }
@@ -195,7 +191,6 @@ h1, h2, h3 {
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
 }
 
-/* Ignite Button specific styles */
 .ignite-button {
   font-size: 2rem;
   font-weight: 300;
@@ -231,7 +226,6 @@ h1, h2, h3 {
   text-shadow: 0 0 10px var(--color-amber);
 }
 
-/* Animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -277,7 +271,6 @@ h1, h2, h3 {
   animation-delay: 300ms;
 }
 
-/* Custom Range Slider */
 input[type=range] {
   -webkit-appearance: none;
   width: 100%;
@@ -307,7 +300,6 @@ input[type=range]:focus {
   outline: none;
 }
 
-/* Switch Toggle */
 .switch-wrapper {
   display: flex;
   background: rgba(0, 0, 0, 0.35);
@@ -344,7 +336,6 @@ input[type=range]:focus {
   z-index: 0;
 }
 
-/* Utilities */
 .text-amber {
   color: var(--color-amber);
 }
@@ -381,7 +372,6 @@ input[type=range]:focus {
   display: block;
 }
 
-/* Modernized OASIS components */
 .chip-grid {
   display: flex;
   flex-wrap: wrap;
@@ -637,7 +627,6 @@ input[type=range]:focus {
   border-bottom-color: #f59e0b;
 }
 
-/* Custom Glass Dropdown */
 .glass-select {
   position: relative;
   width: 100%;

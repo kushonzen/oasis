@@ -19,10 +19,6 @@ import { buildRecommendationExplanation } from './explanationEngine.ts';
 
 export const ALGORITHM_VERSION = 'oasis-rec-2.0.0';
 
-/**
- * Default group weights matching the 6 semantic groups (Section 10).
- * Users can override any group weight or set it to 0 to exclude it.
- */
 export const DEFAULT_GROUP_WEIGHTS: Record<CriterionGroup, number> = {
   emotional: 1.6,
   gameplayPreferences: 1.2,
@@ -43,7 +39,6 @@ export const DEFAULT_HARD_CONSTRAINTS: HardConstraints = {
   minRelevanceScore: 35,
 };
 
-/** Bounded atmospheric boosts (max 0.06 distance reduction) */
 const ATMOSPHERE_TAGS: Record<Atmosphere, string[]> = {
   morning: ['relaxing', 'casual', 'puzzle', 'exploration', 'cozy', 'family', 'cute', 'colorful'],
   day: ['atmospheric', 'story rich', 'mystery', 'adventure', 'strategy', 'sci-fi', 'fantasy'],
@@ -52,10 +47,6 @@ const ATMOSPHERE_TAGS: Record<Atmosphere, string[]> = {
 
 export const MAX_ATMOSPHERE_ADJUSTMENT = 0.03;
 
-/**
- * Normalized Jaccard similarity in [0, 1] between two string sets.
- * Returns null if user preference set is empty (criterion not active).
- */
 export function jaccardSimilarity(userSet: Set<string>, gameSet: Set<string>): number | null {
   if (userSet.size === 0) return null;
   if (gameSet.size === 0) return 0;
@@ -67,10 +58,6 @@ export function jaccardSimilarity(userSet: Set<string>, gameSet: Set<string>): n
   return union === 0 ? null : intersection / union;
 }
 
-/**
- * Overlap coefficient (|A ∩ B| / |A|) used when user lists a small set
- * of preferred tags/genres/mechanics and games have larger catalogs.
- */
 export function recallOverlap(userSet: Set<string>, gameSet: Set<string>): number | null {
   if (userSet.size === 0) return null;
   if (gameSet.size === 0) return 0;
@@ -81,9 +68,6 @@ export function recallOverlap(userSet: Set<string>, gameSet: Set<string>): numbe
   return intersection / userSet.size;
 }
 
-/**
- * Evaluates a single criterion: numeric absolute distance normalized to [0, 1].
- */
 function normalizedAbsDistance(a: number, b: number, maxRange: number): number {
   if (maxRange <= 0) return 0;
   return clamp01(Math.abs(a - b) / maxRange);
@@ -137,10 +121,7 @@ function evaluateSocialModeMismatch(game: EnrichedGame, desired: 'solo' | 'coop'
   return { mismatch: 0.5, detail: 'Неоднозначный режим' };
 }
 
-/**
- * Full 14-stage recommendation pipeline (Sections 10, 11, 12).
- * Does NOT mutate input game objects or array order.
- */
+// расчет рекомендаций по взвешенной метрике расстояния
 export function recommendGames(
   catalog: EnrichedGame[],
   request: RecommendationRequest,
@@ -165,10 +146,8 @@ export function recommendGames(
     requireFreeOnly: Boolean(request.hardConstraints?.requireFreeOnly ?? context.budgetMax === 0),
   };
 
-  // Stage 2: Build target emotional profile (separating current mood vs desired experience)
   const { target: targetEmotionalProfile, moodVsDesiredConflict } = buildTargetEmotionalProfile(context);
 
-  // Precompute favorite-games tag/genre signature for gameplay preference matching
   const favoriteSet = new Set(preferences.favoriteGameIds);
   const favGenres = new Set(preferences.favoriteGenres.map(g => g.toLowerCase()));
   const favMechanics = new Set(preferences.preferredMechanics.map(m => m.toLowerCase()));
@@ -187,7 +166,6 @@ export function recommendGames(
     exclusionReasonsSummary[reason] = (exclusionReasonsSummary[reason] ?? 0) + 1;
   };
 
-  // Stages 4, 5, 6: Hard constraints, technical & budget checks
   stagesExecuted.push(
     '4.hard_constraint_filter',
     '5.technical_compatibility_check',
@@ -196,7 +174,6 @@ export function recommendGames(
 
   const passedCandidates: EnrichedGame[] = [];
   for (const game of catalog) {
-    // Exclude already-favorited games only? No — keep them discoverable unless user filters.
     const gameGenres = new Set(game.genres.map(g => g.toLowerCase()));
 
     if (constraints.excludeDislikedGenres && dislikedGenres.size > 0) {
@@ -292,7 +269,6 @@ export function recommendGames(
     '14.return_recommendations'
   );
 
-  // Precompute correlation cluster counts in active emotional traits to prevent double-counting
   const activeEmotionalKeys = Object.entries(targetEmotionalProfile)
     .filter(([, v]) => typeof v === 'number')
     .map(([k]) => k);
@@ -358,12 +334,10 @@ export function recommendGames(
       });
     };
 
-    // --- Group 1: Emotional Match (cluster-deduplicated) ---
     for (const traitKey of activeEmotionalKeys) {
       const targetVal = targetEmotionalProfile[traitKey]!;
       const gameVal = game.emotionalProfile.traits[traitKey];
       const cluster = getEmotionalTraitDefinition(traitKey)?.correlationCluster;
-      // Scale cluster members softly: 1/sqrt(n) preserves signal while preventing double counting
       const clusterDivisor = cluster ? Math.sqrt(clusterSizes.get(cluster) ?? 1) : 1;
       const mismatch = typeof gameVal === 'number' ? normalizedAbsDistance(gameVal, targetVal, 1) : null;
 
@@ -388,7 +362,6 @@ export function recommendGames(
       );
     }
 
-    // --- Group 2: Gameplay Preferences ---
     const gameGenresSet = new Set(game.genres.map(g => g.toLowerCase()));
     const gameMechanicsSet = new Set(game.mechanics.map(m => m.toLowerCase()));
     const gameSettingsSet = new Set(game.settings.map(s => s.toLowerCase()));
@@ -485,7 +458,6 @@ export function recommendGames(
       );
     }
 
-    // --- Group 3: Session Context ---
     if (context.availableMinutes !== null) {
       const est = game.metrics.sessionLengthMinutes;
       let mismatch: number | null = null;
@@ -532,7 +504,6 @@ export function recommendGames(
       );
     }
 
-    // --- Group 4: Technical Compatibility ---
     if (preferences.platforms.length > 0) {
       const platMismatch =
         game.platforms.length === 0
@@ -580,7 +551,6 @@ export function recommendGames(
       );
     }
 
-    // --- Group 5: Commercial Constraints ---
     if (context.budgetMax !== null) {
       const priceInfo = getGameBestPrice(game, context.budgetCurrency);
       let mismatch: number | null = null;
@@ -605,7 +575,6 @@ export function recommendGames(
       );
     }
 
-    // --- Group 6: Social Preferences ---
     if (context.socialMode !== null) {
       const socialEval = evaluateSocialModeMismatch(game, context.socialMode);
       pushCriterion(
@@ -618,7 +587,6 @@ export function recommendGames(
       );
     }
 
-    // Compute normalized weighted distance D = Σ(w_i * d_i) / Σw_i over KNOWN active criteria
     const activeKnown = contributions.filter(c => c.status !== 'excluded' && c.status !== 'unknown' && c.effectiveWeight > 0);
     const activeAll = contributions.filter(c => c.status !== 'excluded' && c.effectiveWeight > 0);
 
@@ -626,7 +594,6 @@ export function recommendGames(
     const totalActiveWeightSum = activeAll.reduce((s, c) => s + c.effectiveWeight, 0);
     lastActiveWeightSum = totalActiveWeightSum;
 
-    // Safe handling when sum of active weights is 0 (Section 10)
     const rawDistance =
       knownWeightSum > 0
         ? activeKnown.reduce((s, c) => s + c.weightedMismatch, 0) / knownWeightSum
@@ -634,13 +601,11 @@ export function recommendGames(
         ? 0.5
         : 0.65;
 
-    // Uncertainty penalty: unknown criteria NEVER count as matches!
     const unknownWeightRatio =
       totalActiveWeightSum > 0 ? Math.max(0, 1 - knownWeightSum / totalActiveWeightSum) : 0;
     const confidenceGap = clamp01(1 - game.dataConfidence);
     const uncertaintyPenalty = Math.round(clamp01(unknownWeightRatio * 0.14 + confidenceGap * 0.06) * 10000) / 10000;
 
-    // Bounded atmospheric context correction (cannot overpower user preferences!)
     let atmMatches = 0;
     for (const tag of atmosphereTags) {
       if (gameTagGenreSet.has(tag)) atmMatches++;
@@ -648,7 +613,6 @@ export function recommendGames(
     const contextAdjustment = Math.round(Math.min(MAX_ATMOSPHERE_ADJUSTMENT, atmMatches * 0.008) * 10000) / 10000;
 
     const finalDistance = clamp01(rawDistance + uncertaintyPenalty - contextAdjustment);
-    // Match score in [0, 100] (NOT a statistical probability)
     const matchScore = Math.round((1 - finalDistance) * 1000) / 10;
 
     if (matchScore < constraints.minRelevanceScore) {
@@ -656,7 +620,6 @@ export function recommendGames(
       continue;
     }
 
-    // Per-group scores (0..100, null if group has no known active criteria)
     const computeGroupScore = (group: CriterionGroup): number | null => {
       const items = activeKnown.filter(c => c.group === group);
       const wSum = items.reduce((s, c) => s + c.effectiveWeight, 0);
@@ -699,7 +662,6 @@ export function recommendGames(
     });
   }
 
-  // Deterministic ranking (Section 10)
   scoredResults.sort((a, b) => {
     if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
     if (a.uncertaintyPenalty !== b.uncertaintyPenalty) return a.uncertaintyPenalty - b.uncertaintyPenalty;
@@ -708,7 +670,6 @@ export function recommendGames(
     return a.game.id - b.game.id;
   });
 
-  // Optional mild diversity pass to avoid showing 6 identical primary-genre clones
   const limit = Math.max(1, Math.min(30, request.limit ?? 6));
   const diversityFactor = clamp01(request.diversityFactor ?? 0);
   let finalResults: RecommendationResult[];
@@ -772,10 +733,6 @@ export function recommendGames(
   };
 }
 
-/**
- * Non-mutating replica of the ORIGINAL legacy algorithm, preserved strictly for
- * academic comparison tests (old vs new) and backward compatibility.
- */
 export function scoreGamesLegacy(
   games: LegacyGame[],
   user: UserMetrics,

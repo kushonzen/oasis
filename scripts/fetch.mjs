@@ -1,17 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/**
- * Legacy RAWG fetch helper (secured).
- *
- * SECURITY NOTICE:
- * The previously hardcoded RAWG API key has been removed from source code.
- * Rotate/revoke the old key on rawg.io, then provide a fresh key via the
- * RAWG_API_KEY environment variable (or .env file).
- *
- * For full relational DB ingestion with deduplication, retry, caching and
- * semantic enrichment, prefer: npm run sync
- */
 function loadDotEnv() {
   const envPath = path.resolve('.env');
   if (!fs.existsSync(envPath)) return;

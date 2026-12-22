@@ -17,10 +17,6 @@ export interface SyncReport {
   }>;
 }
 
-/**
- * Orchestrates incremental catalog updates across configured providers
- * with logging, deduplication, priority merging, and zero fake fallbacks.
- */
 export async function runIngestionPipeline(
   repo: OasisRepository,
   providers: IngestionProvider[],
@@ -101,7 +97,6 @@ export async function runIngestionPipeline(
         else updated++;
       }
 
-      // Polite rate limiting between pages
       if (page < pages) {
         const delayMs = Math.max(250, Math.ceil(60000 / Math.max(1, provider.meta.rateLimitRpm)));
         await new Promise(r => setTimeout(r, Math.min(delayMs, 1500)));

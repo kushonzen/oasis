@@ -1,10 +1,5 @@
 import type { IngestionBatchResult, IngestionProvider, ProviderMetadata } from './types.ts';
 
-/**
- * Expandable provider registry for additional legal gaming metadata sources.
- * IMPORTANT: When API credentials are missing, providers cleanly return
- * `status: 'skipped'` without fabricating any data.
- */
 class UnconfiguredAdapter implements IngestionProvider {
   readonly meta: ProviderMetadata;
   private readonly missingEnvHint: string;

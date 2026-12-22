@@ -1,11 +1,6 @@
--- OASIS Relational Database Schema (SQLite via Node.js node:sqlite)
--- Normalized schema separating raw metadata, enriched attributes,
--- emotional profiles, user context, recommendations, and feedback.
--- Contains all 22 core domain entities required by the specification.
 
 PRAGMA foreign_keys = ON;
 
--- 1. DataSource
 CREATE TABLE IF NOT EXISTS data_sources (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL UNIQUE,
@@ -18,7 +13,6 @@ CREATE TABLE IF NOT EXISTS data_sources (
   last_synced_at TEXT
 );
 
--- 2. Game (core metadata)
 CREATE TABLE IF NOT EXISTS games (
   id INTEGER PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
@@ -48,7 +42,6 @@ CREATE INDEX IF NOT EXISTS idx_games_name ON games(name);
 CREATE INDEX IF NOT EXISTS idx_games_completeness ON games(data_completeness DESC);
 CREATE INDEX IF NOT EXISTS idx_games_updated ON games(updated_at);
 
--- 3. Genre
 CREATE TABLE IF NOT EXISTS genres (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE
@@ -60,7 +53,6 @@ CREATE TABLE IF NOT EXISTS game_genres (
   PRIMARY KEY (game_id, genre_id)
 );
 
--- 4. Tag
 CREATE TABLE IF NOT EXISTS tags (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE
@@ -72,7 +64,6 @@ CREATE TABLE IF NOT EXISTS game_tags (
   PRIMARY KEY (game_id, tag_id)
 );
 
--- 5. Platform
 CREATE TABLE IF NOT EXISTS platforms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL UNIQUE,
@@ -85,7 +76,6 @@ CREATE TABLE IF NOT EXISTS game_platforms (
   PRIMARY KEY (game_id, platform_id)
 );
 
--- 6. Developer
 CREATE TABLE IF NOT EXISTS developers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE
@@ -97,7 +87,6 @@ CREATE TABLE IF NOT EXISTS game_developers (
   PRIMARY KEY (game_id, developer_id)
 );
 
--- 7. Publisher
 CREATE TABLE IF NOT EXISTS publishers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE
@@ -109,7 +98,6 @@ CREATE TABLE IF NOT EXISTS game_publishers (
   PRIMARY KEY (game_id, publisher_id)
 );
 
--- 8. GameMechanic
 CREATE TABLE IF NOT EXISTS game_mechanics (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL UNIQUE,
@@ -123,7 +111,6 @@ CREATE TABLE IF NOT EXISTS game_mechanic_links (
   PRIMARY KEY (game_id, mechanic_id)
 );
 
--- 9. GameMedia
 CREATE TABLE IF NOT EXISTS game_media (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -137,7 +124,6 @@ CREATE TABLE IF NOT EXISTS game_media (
 
 CREATE INDEX IF NOT EXISTS idx_game_media_game ON game_media(game_id);
 
--- 10. GameMetrics (processed gameplay attributes)
 CREATE TABLE IF NOT EXISTS game_metrics (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   difficulty REAL CHECK (difficulty IS NULL OR (difficulty >= 0 AND difficulty <= 1)),
@@ -164,7 +150,6 @@ CREATE TABLE IF NOT EXISTS game_metrics (
   updated_at TEXT NOT NULL
 );
 
--- 11. EmotionalGameProfile (normalized traits + provenance)
 CREATE TABLE IF NOT EXISTS emotional_game_profiles (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   relaxing REAL CHECK (relaxing IS NULL OR (relaxing >= 0 AND relaxing <= 1)),
@@ -197,7 +182,6 @@ CREATE TABLE IF NOT EXISTS emotional_game_profiles (
 CREATE INDEX IF NOT EXISTS idx_emotion_relaxing ON emotional_game_profiles(relaxing);
 CREATE INDEX IF NOT EXISTS idx_emotion_dynamism ON emotional_game_profiles(dynamism);
 
--- 12. SystemRequirements
 CREATE TABLE IF NOT EXISTS system_requirements (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -212,7 +196,6 @@ CREATE TABLE IF NOT EXISTS system_requirements (
   UNIQUE (game_id, platform_code, tier)
 );
 
--- 13. GamePrice
 CREATE TABLE IF NOT EXISTS game_prices (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -230,7 +213,6 @@ CREATE TABLE IF NOT EXISTS game_prices (
 
 CREATE INDEX IF NOT EXISTS idx_game_prices_free ON game_prices(is_free);
 
--- 14. GameReviewSummary
 CREATE TABLE IF NOT EXISTS game_review_summaries (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   total_reviews INTEGER NOT NULL DEFAULT 0 CHECK (total_reviews >= 0),
@@ -245,7 +227,6 @@ CREATE TABLE IF NOT EXISTS game_review_summaries (
   updated_at TEXT NOT NULL
 );
 
--- 15. Soundtrack
 CREATE TABLE IF NOT EXISTS soundtracks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -258,7 +239,6 @@ CREATE TABLE IF NOT EXISTS soundtracks (
   UNIQUE (game_id, platform, url)
 );
 
--- 16. User (minimal privacy-preserving identity; anonymous sessions allowed!)
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   display_name TEXT,
@@ -267,7 +247,6 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TEXT NOT NULL
 );
 
--- 17. UserPreferences
 CREATE TABLE IF NOT EXISTS user_preferences (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   favorite_genres_json TEXT NOT NULL DEFAULT '[]',
@@ -280,7 +259,6 @@ CREATE TABLE IF NOT EXISTS user_preferences (
   updated_at TEXT NOT NULL
 );
 
--- 18. UserHardware
 CREATE TABLE IF NOT EXISTS user_hardware (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   os TEXT,
@@ -292,7 +270,6 @@ CREATE TABLE IF NOT EXISTS user_hardware (
   updated_at TEXT NOT NULL
 );
 
--- 19. RecommendationSession
 CREATE TABLE IF NOT EXISTS recommendation_sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -310,7 +287,6 @@ CREATE TABLE IF NOT EXISTS recommendation_sessions (
 
 CREATE INDEX IF NOT EXISTS idx_rec_sessions_user ON recommendation_sessions(user_id, created_at DESC);
 
--- 20. RecommendationResult
 CREATE TABLE IF NOT EXISTS recommendation_results (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   session_id TEXT NOT NULL REFERENCES recommendation_sessions(id) ON DELETE CASCADE,
@@ -329,7 +305,6 @@ CREATE TABLE IF NOT EXISTS recommendation_results (
 
 CREATE INDEX IF NOT EXISTS idx_rec_results_session ON recommendation_results(session_id, rank_position);
 
--- 21. UserFeedback
 CREATE TABLE IF NOT EXISTS user_feedback (
   id TEXT PRIMARY KEY,
   user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -345,7 +320,6 @@ CREATE TABLE IF NOT EXISTS user_feedback (
 CREATE INDEX IF NOT EXISTS idx_user_feedback_game ON user_feedback(game_id);
 CREATE INDEX IF NOT EXISTS idx_user_feedback_user ON user_feedback(user_id, created_at DESC);
 
--- 22. FavoriteGame
 CREATE TABLE IF NOT EXISTS favorite_games (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -353,7 +327,6 @@ CREATE TABLE IF NOT EXISTS favorite_games (
   PRIMARY KEY (user_id, game_id)
 );
 
--- Operational log table for ingestion audit trail
 CREATE TABLE IF NOT EXISTS ingestion_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   source_code TEXT NOT NULL,
@@ -366,7 +339,6 @@ CREATE TABLE IF NOT EXISTS ingestion_logs (
   finished_at TEXT NOT NULL
 );
 
--- Optional registered accounts (password hashed with scrypt + random salt)
 CREATE TABLE IF NOT EXISTS auth_accounts (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   email TEXT NOT NULL UNIQUE,
@@ -377,7 +349,6 @@ CREATE TABLE IF NOT EXISTS auth_accounts (
   updated_at TEXT NOT NULL
 );
 
--- Opaque server-side session tokens (stored hashed with SHA-256)
 CREATE TABLE IF NOT EXISTS auth_sessions (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

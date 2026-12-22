@@ -156,7 +156,6 @@ export const ProfileView: React.FC<Props> = ({
     return [...ids].filter(id => Number.isFinite(id) && id > 0);
   }, [favorites, feedbackMap]);
 
-  // Fetch only the games we need for wishlist/profile (from backend API or local cache)
   useEffect(() => {
     const needed = new Set<number>([...wishlistIds, ...positiveIds]);
     if (needed.size === 0) return;
@@ -175,7 +174,6 @@ export const ProfileView: React.FC<Props> = ({
                 if (data.game) map.set(id, data.game);
               }
             } catch {
-              // Ignore individual lookup errors
             }
           })
         );
@@ -201,7 +199,6 @@ export const ProfileView: React.FC<Props> = ({
     [wishlistIds, loadedGames]
   );
 
-  // Average accumulated emotional profile from liked / favorited / wishlist games
   const accumulatedProfile = useMemo<EmotionalTraitVector | null>(() => {
     const sample = positiveIds.map(id => loadedGames.get(id)).filter((g): g is EnrichedGame => Boolean(g));
     if (sample.length === 0) return null;
@@ -246,7 +243,6 @@ export const ProfileView: React.FC<Props> = ({
     preferences.favoriteSettings.length > 0 ||
     Boolean(accumulatedProfile);
 
-  // Live-updating recommendations driven by the user's accumulated profile & preferences
   useEffect(() => {
     if (!hasProfileSignal) {
       setProfileRecs([]);
@@ -294,7 +290,6 @@ export const ProfileView: React.FC<Props> = ({
 
   return (
     <div style={{ width: '100%', maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Optional Account Sync Banner */}
       <div className="glass-panel" style={{ padding: '16px 20px' }}>
         {authUser ? (
           <>
@@ -422,7 +417,6 @@ export const ProfileView: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Accumulated User Profile & Preferences */}
       <div className="glass-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <h2 className="text-amber" style={{ margin: 0, fontSize: '1.35rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -529,7 +523,6 @@ export const ProfileView: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Live Profile-Based Recommendations */}
       <div className="glass-panel">
         <h2 className="text-amber" style={{ margin: '0 0 14px', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles size={18} /> {locale === 'en' ? 'Picked for your profile' : 'Підібрано під твій профіль'}
@@ -591,7 +584,6 @@ export const ProfileView: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Wishlist / Favorites */}
       <div className="glass-panel">
         <h2 className="text-amber" style={{ margin: '0 0 16px', fontSize: '1.35rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Bookmark size={20} /> {t.wishlistTitle} ({wishlistIds.length})

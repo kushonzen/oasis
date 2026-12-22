@@ -36,11 +36,9 @@ export function openOasisDatabase(dbPath: string): OasisDatabase {
   const schemaSql = fs.readFileSync(findSchemaPath(), 'utf8');
   raw.exec(schemaSql);
 
-  // Safe additive migration for existing DBs
   try {
     raw.exec('ALTER TABLE auth_accounts ADD COLUMN avatar_url TEXT;');
   } catch {
-    // Column already exists
   }
 
   return {

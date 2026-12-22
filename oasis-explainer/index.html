@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OASIS — Як працює система та алгоритми</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">OASIS</span>
+        <span class="brand-tag">Технічний гід по архітектурі та алгоритмах</span>
+      </div>
+      <nav class="nav">
+        <a href="#arch">1. Архітектура</a>
+        <a href="#pipeline">2. Симулятор 14 етапів</a>
+        <a href="#enrichment">3. Емоційний профіль</a>
+        <a href="#compare">4. Старий vs Новий</a>
+        <a href="#files">5. Файли проєкту</a>
+        <a href="#database">6. База даних (ER)</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- HERO -->
+      <section class="hero card">
+        <h1>Як OASIS підбирає гру під твій стан прямо зараз</h1>
+        <p class="lead">
+          Цей інтерактивний стенд пояснює технічну сторону проєкту без зайвої теорії:
+          як дані потрапляють у SQLite, як теги перетворюються на 20 емоційних ознак і як математичний
+          алгоритм <code>oasis-rec-2.0.0</code> обчислює оцінку від <strong>0 до 100</strong>.
+        </p>
+        <div class="pill-row">
+          <span class="pill">React + TypeScript</span>
+          <span class="pill">Node.js 22 + SQLite (22 таблиці)</span>
+          <span class="pill">1 000 ігор із RAWG API</span>
+          <span class="pill">24 автотести</span>
+        </div>
+      </section>
+
+      <!-- SECTION 1: ARCHITECTURE -->
+      <section id="arch" class="section">
+        <h2>1. Повний шлях даних в архітектурі</h2>
+        <p class="muted">Натисни на будь-який блок схеми, щоб побачити, що саме відбувається всередині і які файли за це відповідають.</p>
+
+        <div class="arch-flow" id="archFlow">
+          <button class="arch-node active" data-node="ingest">
+            <span class="step-num">01</span>
+            <strong>Джерела даних</strong>
+            <small>RAWG API / адаптери</small>
+          </button>
+          <span class="arrow">→</span>
+          <button class="arch-node" data-node="enrich">
+            <span class="step-num">02</span>
+            <strong>Семантичне збагачення</strong>
+            <small>20 емоційних ознак</small>
+          </button>
+          <span class="arrow">→</span>
+          <button class="arch-node" data-node="db">
+            <span class="step-num">03</span>
+            <strong>SQLite БД</strong>
+            <small>22 таблиці + кеш</small>
+          </button>
+          <span class="arrow">→</span>
+          <button class="arch-node" data-node="engine">
+            <span class="step-num">04</span>
+            <strong>Ядро рекомендацій</strong>
+            <small>14 етапів + формула D</small>
+          </button>
+          <span class="arrow">→</span>
+          <button class="arch-node" data-node="ui">
+            <span class="step-num">05</span>
+            <strong>Пояснення та UI</strong>
+            <small>Радар + вклад wᵢ / dᵢ</small>
+          </button>
+        </div>
+
+        <div class="card detail-box" id="archDetail"></div>
+      </section>
+
+      <!-- SECTION 2: INTERACTIVE 14-STAGE PIPELINE SIMULATOR -->
+      <section id="pipeline" class="section">
+        <h2>2. Інтерактивний симулятор алгоритму (14 етапів)</h2>
+        <p class="muted">
+          Обери сценарій користувача, налаштуй ваги та прокрути кроки — побачиш, як алгоритм відсіює ігри й обчислює фінальний бал.
+        </p>
+
+        <div class="card">
+          <div class="controls-bar">
+            <div class="scenario-group">
+              <span class="label">Сценарій:</span>
+              <button class="btn scenario-btn active" data-scenario="tired_adrenaline">Втомлений → Адреналін</button>
+              <button class="btn scenario-btn" data-scenario="cozy_evening">Після роботи: затишок + пауза</button>
+              <button class="btn scenario-btn" data-scenario="budget_strategy">Стратегія, бюджет ≤ $20</button>
+            </div>
+            <div class="step-controls">
+              <button class="btn" id="prevStep">← Назад</button>
+              <span class="step-badge" id="stepCounter">Етап 1 / 5</span>
+              <button class="btn primary" id="nextStep">Далі →</button>
+            </div>
+          </div>
+
+          <!-- Interactive group weights -->
+          <div class="weights-grid">
+            <label>
+              <span>Вага емоцій (w<sub>emo</sub>): <strong id="wEmoVal">1.6</strong></span>
+              <input type="range" id="wEmo" min="0" max="3" step="0.2" value="1.6" />
+            </label>
+            <label>
+              <span>Вага жанрів (w<sub>pref</sub>): <strong id="wPrefVal">1.2</strong></span>
+              <input type="range" id="wPref" min="0" max="3" step="0.2" value="1.2" />
+            </label>
+            <label>
+              <span>Поріг релевантності: <strong id="minScoreVal">35</strong> / 100</span>
+              <input type="range" id="minScore" min="0" max="85" step="5" value="35" />
+            </label>
+          </div>
+
+          <!-- Stage explanation -->
+          <div class="stage-banner" id="stageBanner"></div>
+
+          <!-- Formula card -->
+          <div class="formula-box" id="formulaBox"></div>
+
+          <!-- Live candidate table -->
+          <div class="table-wrap">
+            <table class="sim-table">
+              <thead>
+                <tr>
+                  <th>Гра</th>
+                  <th>Статус (етапи 4–6)</th>
+                  <th>Емоц. dist</th>
+                  <th>Жанри (Jaccard)</th>
+                  <th>Штраф P<sub>unc</sub></th>
+                  <th>Атмосфера</th>
+                  <th>Фінальний бал</th>
+                </tr>
+              </thead>
+              <tbody id="simTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: SEMANTIC ENRICHMENT PLAYGROUND -->
+      <section id="enrichment" class="section">
+        <h2>3. Як теги перетворюються на емоційний профіль</h2>
+        <p class="muted">
+          Поклацай теги гри нижче — детермінований модуль <code>semanticEnrichment.ts</code> перерахує очікуваний ігровий досвід у реальному часі.
+        </p>
+
+        <div class="card two-col">
+          <div>
+            <h3>Теги та жанри гри</h3>
+            <div class="tag-picker" id="tagPicker"></div>
+            <p class="small-note">
+              У реальному проєкті використовується <strong>20 ознак</strong>, спадна віддача для синонімів (щоб схожі теги не перевантажували шкалу) та зберігання метаданих походження (<code>ProvenanceMeta</code>).
+            </p>
+          </div>
+          <div>
+            <h3>Обчислений профіль (0–100%)</h3>
+            <div id="traitBars" class="trait-bars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: LEGACY VS MODERN -->
+      <section id="compare" class="section">
+        <h2>4. Порівняння: старий алгоритм vs новий</h2>
+        <div class="card table-wrap">
+          <table class="sim-table">
+            <thead>
+              <tr>
+                <th>Критерій</th>
+                <th>Старий <code>scoreGames</code></th>
+                <th>Новий <code>recommendGames</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Нормалізація шкал</td>
+                <td class="bad">Відсутня (енергія 1–5 важила в 4× більше за сюжет 0–1)</td>
+                <td class="good">Усі відстані dᵢ ∈ [0, 1]</td>
+              </tr>
+              <tr>
+                <td>Настрій vs бажаний досвід</td>
+                <td class="bad">Не розділялися</td>
+                <td class="good">Чітко розділені (втомлений може хотіти адреналін)</td>
+              </tr>
+              <tr>
+                <td>Відсутні дані</td>
+                <td class="bad">Ігнорувалися або вигадувалися</td>
+                <td class="good">Не зараховуються як збіг, додають штраф P<sub>unc</sub></td>
+              </tr>
+              <tr>
+                <td>Бонус атмосфери</td>
+                <td class="bad">Необмежений (міг перебити вподобання)</td>
+                <td class="good">Жорстко обмежений (≤ 0.03)</td>
+              </tr>
+              <tr>
+                <td>Порожня видача</td>
+                <td class="bad">Завжди примусово видавав 3 ігри</td>
+                <td class="good">Чесно повідомляє, якщо жодна гра не підійшла</td>
+              </tr>
+              <tr>
+                <td>Швидкодія (5 000 ігор)</td>
+                <td>Не тестувалося</td>
+                <td class="good">~240 мс (детерміновано, без мутації даних)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <!-- SECTION 5: PROJECT FILES MAP -->
+      <section id="files" class="section">
+        <h2>5. Карта робочих файлів проєкту</h2>
+        <p class="muted">Оберіть шар системи або натисніть на вузол графа, щоб побачити зв’язки між файлами.</p>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <h3 style="color: var(--amber); font-size: 1rem; margin-bottom: 10px;">Граф зв’язків між модулями (клікніть вузол для підсвітки)</h3>
+          <div class="graph-wrap">
+            <svg id="fileGraphSvg" viewBox="0 0 980 420" width="100%" height="auto" aria-label="Граф зв'язків між файлами OASIS"></svg>
+          </div>
+          <div id="graphInfo" class="small-note" style="margin-top: 10px;">
+            Натисніть на будь-який файл на схемі, щоб підсвітити, від чого він залежить і хто його викликає.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="scenario-group" id="fileFilters" style="margin-bottom: 16px;">
+            <button class="btn active" data-cat="all">Усі файли</button>
+            <button class="btn" data-cat="core">Ядро (src/core)</button>
+            <button class="btn" data-cat="ui">Інтерфейс (src/components)</button>
+            <button class="btn" data-cat="server">Сервер і БД (server/)</button>
+            <button class="btn" data-cat="other">Утиліти, тести, docs</button>
+          </div>
+          <div class="table-wrap">
+            <table class="sim-table">
+              <thead>
+                <tr>
+                  <th>Файл</th>
+                  <th>Шар</th>
+                  <th>Що містить і яку роль виконує</th>
+                </tr>
+              </thead>
+              <tbody id="filesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- SECTION 6: FULL DATABASE ER DIAGRAM & REAL DATA -->
+      <section id="database" class="section">
+        <h2>6. Повна ER-діаграма бази даних SQLite та реальні дані</h2>
+        <p class="muted">
+          Реляційна схема <code>server/db/schema.sql</code> (22 основні сутності + 2 таблиці авторизації <code>auth_accounts</code> / <code>auth_sessions</code> + журнал <code>ingestion_logs</code>).
+        </p>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="pill-row" style="margin-bottom: 14px;">
+            <span class="pill">games: <strong>1 000</strong></span>
+            <span class="pill">genres: <strong>19</strong></span>
+            <span class="pill">tags: <strong>827</strong></span>
+            <span class="pill">platforms: <strong>8</strong></span>
+            <span class="pill">developers: <strong>754</strong></span>
+            <span class="pill">publishers: <strong>477</strong></span>
+            <span class="pill">game_media: <strong>1 319</strong></span>
+          </div>
+          <div class="graph-wrap">
+            <svg id="erDiagramSvg" viewBox="0 0 1000 500" width="100%" height="auto" aria-label="Повна ER-діаграма бази даних OASIS"></svg>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <h3 style="color: var(--amber); font-size: 1rem; margin-bottom: 10px;">Приклад реальних рядків із таблиці <code>games</code></h3>
+          <div class="table-wrap">
+            <table class="sim-table">
+              <thead>
+                <tr>
+                  <th>id (PK)</th>
+                  <th>name</th>
+                  <th>release_date</th>
+                  <th>metacritic</th>
+                  <th>rating</th>
+                  <th>completeness</th>
+                  <th>confidence</th>
+                </tr>
+              </thead>
+              <tbody id="dbSampleGames"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="color: var(--amber); font-size: 1rem; margin-bottom: 10px;">Приклад реальних рядків із <code>emotional_game_profiles</code></h3>
+          <div class="table-wrap">
+            <table class="sim-table">
+              <thead>
+                <tr>
+                  <th>game_id (FK)</th>
+                  <th>relaxing</th>
+                  <th>dynamism</th>
+                  <th>tension</th>
+                  <th>atmospheric</th>
+                  <th>coziness</th>
+                  <th>immersion</th>
+                  <th>intellectual</th>
+                  <th>model_version</th>
+                </tr>
+              </thead>
+              <tbody id="dbSampleEmos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      OASIS · Наочний технічний стенд · Усі формули відповідають реальному коду в <code>src/core/</code> та <code>server/</code>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

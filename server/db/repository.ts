@@ -194,7 +194,6 @@ export class OasisRepository {
         now
       );
 
-    // Sync relations
     this.db.raw.prepare('DELETE FROM game_genres WHERE game_id = ?').run(game.id);
     for (const g of new Set(game.genres.map(x => x.toLowerCase().trim()).filter(Boolean))) {
       const gid = this.getOrCreateLookupId('genres', g);
@@ -233,7 +232,6 @@ export class OasisRepository {
         .run(game.id, mid, game.provenance?.mechanics?.confidence ?? 0.7);
     }
 
-    // Metrics
     const m = game.metrics;
     this.db.raw
       .prepare(
@@ -295,7 +293,6 @@ export class OasisRepository {
         now
       );
 
-    // Emotional profile
     const ep = game.emotionalProfile;
     const t = ep.traits;
     const coreKeys = new Set([
@@ -369,7 +366,6 @@ export class OasisRepository {
         ep.processedAt
       );
 
-    // Media
     for (const item of game.media ?? []) {
       this.db.raw
         .prepare(
@@ -379,7 +375,6 @@ export class OasisRepository {
         .run(game.id, item.type, item.url, item.thumbnailUrl ?? null, item.caption ?? null, item.source);
     }
 
-    // System requirements
     for (const req of game.systemRequirements ?? []) {
       this.db.raw
         .prepare(
@@ -406,7 +401,6 @@ export class OasisRepository {
         );
     }
 
-    // Prices
     for (const p of game.prices ?? []) {
       this.db.raw
         .prepare(
@@ -431,7 +425,6 @@ export class OasisRepository {
         );
     }
 
-    // Soundtracks
     for (const s of game.soundtracks ?? []) {
       this.db.raw
         .prepare(
@@ -441,7 +434,6 @@ export class OasisRepository {
         .run(game.id, s.title, s.platform, s.url, s.artist ?? null, s.previewUrl ?? null, s.source);
     }
 
-    // Review summary
     if (game.reviewSummary) {
       const r = game.reviewSummary;
       this.db.raw
@@ -564,7 +556,6 @@ export class OasisRepository {
 
     if (gameRows.length === 0) return [];
 
-    // Batch-load lookup relations cleanly in a few queries
     const groupMap = (sql: string, keyCol: string, valCol: string): Map<number, string[]> => {
       const m = new Map<number, string[]>();
       const rows = this.db.raw.prepare(sql).all() as Array<Record<string, unknown>>;
@@ -801,8 +792,6 @@ export class OasisRepository {
     return games.find(g => g.id === id) ?? null;
   }
 
-  // --- Users, Preferences, Hardware, Favorites, Sessions, Feedback ---
-
   ensureUser(userId: string, isAnonymous: boolean = true): void {
     const now = new Date().toISOString();
     this.db.raw
@@ -986,10 +975,6 @@ export class OasisRepository {
     }));
   }
 
-  /**
-   * Privacy compliance (Section 18): permanently deletes user's history,
-   * preferences, hardware, favorites, feedback, and sessions.
-   */
   deleteUserHistory(userId: string): { deletedSessions: number; deletedFeedback: number } {
     const sessions = this.db.raw
       .prepare('DELETE FROM recommendation_sessions WHERE user_id = ?')

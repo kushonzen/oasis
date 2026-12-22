@@ -188,7 +188,6 @@ export const Questionnaire: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Core Mood & Desired Experience (clean dropdowns) */}
       <div className="responsive-two-col mb-6">
         <GlassSelect
           label={t.moodLabel}
@@ -212,7 +211,6 @@ export const Questionnaire: React.FC<Props> = ({
         />
       </div>
 
-      {/* Quick Core Context */}
       <div className="responsive-two-col mb-6">
         <div>
           <label className="text-muted block" style={{ marginBottom: '8px', fontSize: '0.84rem' }}>
@@ -278,7 +276,6 @@ export const Questionnaire: React.FC<Props> = ({
         />
       </div>
 
-      {/* Advanced Mode Section */}
       {mode === 'advanced' && (
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px', marginBottom: '24px' }}>
           <div className="responsive-two-col mb-6">
@@ -352,7 +349,6 @@ export const Questionnaire: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Persistent Preferences (clean multi-select dropdowns) */}
           <div className="responsive-two-col mb-6">
             <GlassSelect
               multiple

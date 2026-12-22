@@ -253,7 +253,6 @@ export class RawgProvider implements IngestionProvider {
       media.push({ type: 'background', url: raw.background_image, source: 'rawg' });
     }
 
-    // Best-effort trailer lookup via /movies
     try {
       const movRes = await fetchWithRetry(`${this.meta.baseUrl}/games/${gameId}/movies?${keyParam}`, 1, 250);
       if (movRes.ok) {
@@ -272,7 +271,6 @@ export class RawgProvider implements IngestionProvider {
         }
       }
     } catch {
-      // Optional movies endpoint failure must not block game enrichment
     }
 
     const genres = (raw.genres ?? []).map(g => g.name.toLowerCase());

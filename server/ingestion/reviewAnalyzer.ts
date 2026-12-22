@@ -48,11 +48,6 @@ const ASPECT_LABELS_RU: Record<keyof GameReviewSummary['aspects'], string> = {
   performance: 'Техническая производительность',
 };
 
-/**
- * Aspect-based analyzer over permitted raw user reviews.
- * NEVER fabricates quotes or summaries — returns null when no reviews are provided.
- * Explicitly flags output as an auto-generated aggregate summary.
- */
 export function analyzeReviews(
   reviews: RawReviewInput[],
   sourceCode: string,
@@ -64,10 +59,8 @@ export function analyzeReviews(
   const positiveCount = reviews.filter(r => r.isPositive).length;
   const positiveRatio = Math.round((positiveCount / total) * 1000) / 1000;
 
-  // Contradiction index peaks at 1.0 when split 50/50, 0.0 when unanimous
   const contradictionIndex = Math.round((1 - Math.abs(positiveRatio - 0.5) * 2) * 1000) / 1000;
 
-  // Reliability grows logarithmically with sample size, penalized slightly by high contradiction
   const sampleFactor = Math.min(1, Math.log10(total + 1) / 2.2);
   const reliabilityScore = Math.round(clamp01(sampleFactor * (1 - contradictionIndex * 0.25)) * 1000) / 1000;
 

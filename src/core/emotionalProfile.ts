@@ -1,10 +1,5 @@
 import type { EmotionalTraitDefinition, Locale } from './types.ts';
 
-/**
- * Extensible registry of expected emotional-experience traits for games.
- * New traits can be registered at runtime via `registerEmotionalTrait()`
- * without modifying the recommendation algorithm.
- */
 const CORE_TRAITS: EmotionalTraitDefinition[] = [
   {
     key: 'relaxing',
@@ -237,10 +232,6 @@ export function getEmotionalTraitLabel(key: string, locale: Locale = 'ru'): stri
   return def ? def.label[locale] : key;
 }
 
-/**
- * Registers a custom emotional trait so future research dimensions
- * can be added without modifying the recommendation algorithm.
- */
 export function registerEmotionalTrait(definition: EmotionalTraitDefinition): void {
   traitRegistry.set(definition.key, definition);
 }

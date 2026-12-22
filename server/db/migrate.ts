@@ -16,7 +16,6 @@ function runMigration() {
   const rawText = fs.readFileSync(sourcePath, 'utf8');
   const legacyGames = JSON.parse(rawText) as LegacyGame[];
 
-  // Deduplicate defensively by game ID
   const deduped = new Map<number, LegacyGame>();
   for (const g of legacyGames) {
     if (g && typeof g.id === 'number' && g.name) {

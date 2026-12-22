@@ -1,8 +1,5 @@
 import type { EnrichedGame, GameMediaItem, SoundtrackEntry } from './types.ts';
 
-/**
- * Validates external URLs to block javascript:/data: injection vectors.
- */
 export function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   try {
@@ -38,7 +35,6 @@ export function getExternalTrailerLink(game: EnrichedGame): string | null {
 export function getSoundtrackLinks(game: EnrichedGame): Array<SoundtrackEntry & { isSearchFallback?: boolean }> {
   const real = (game.soundtracks ?? []).filter(s => isSafeHttpUrl(s.url));
   if (real.length > 0) return real;
-  // Clearly labeled external search links when no verified soundtrack entry exists in DB
   return [
     {
       title: `${game.name} OST (поиск)`,

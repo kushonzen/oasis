@@ -49,7 +49,6 @@ export const CatalogView: React.FC<Props> = ({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Reset and fetch first page from server whenever query/filter/sort changes
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {

@@ -394,7 +394,6 @@ describe('Legacy vs Modern Comparison & Enrichment & Security', () => {
     const legacyGames = JSON.parse(fs.readFileSync(rawPath, 'utf8')) as LegacyGame[];
     const enrichedGames = legacyGames.map(g => enrichLegacyGame(g));
 
-    // Scenario: tired user who explicitly wants adrenaline & pausing capability
     const oldRes = scoreGamesLegacy(legacyGames, {
       energyLevel: 5,
       narrativeFocus: 'gameplay',
@@ -419,7 +418,6 @@ describe('Legacy vs Modern Comparison & Enrichment & Security', () => {
 
     assert.equal(oldRes.length, 3);
     assert.ok(newRes.results.length > 0);
-    // GTA V has singleplayer AND multiplayer — legacy marked it non-pausable; new engine fixes that
     const gtav = enrichedGames.find(g => g.slug === 'grand-theft-auto-v');
     assert.ok(gtav);
     assert.equal(gtav.metrics.isPausable, true);
@@ -583,7 +581,6 @@ describe('SQLite Relational Database & Backend API', () => {
     const port = typeof addr === 'object' && addr ? addr.port : 0;
     const base = `http://127.0.0.1:${port}`;
 
-    // Track outbound calls to external hosts (especially RAWG)
     const originalFetch = globalThis.fetch;
     const externalCalls: string[] = [];
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -595,7 +592,6 @@ describe('SQLite Relational Database & Backend API', () => {
     }) as typeof globalThis.fetch;
 
     try {
-      // 1. Default pagination by 50
       const page1 = await fetch(`${base}/api/games`).then(r => r.json()) as {
         total: number; offset: number; limit: number; hasMore: boolean; games: EnrichedGame[];
       };
@@ -620,7 +616,6 @@ describe('SQLite Relational Database & Backend API', () => {
       const allIds = new Set([...page1.games, ...page2.games, ...page3.games].map(g => g.id));
       assert.equal(allIds.size, 120);
 
-      // 2. Server-side search by tag & filter & sort find item #115 beyond page 1
       const byTag = await fetch(`${base}/api/games?search=uniquetagnine`).then(r => r.json()) as {
         total: number; games: EnrichedGame[];
       };
@@ -638,7 +633,6 @@ describe('SQLite Relational Database & Backend API', () => {
       };
       assert.equal(byRelaxSort.games[0].id, 5115);
 
-      // 3. Recommendations evaluate the FULL DB (finds item #115 even when catalog only loaded 50)
       const recRes = await fetch(`${base}/api/recommend`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -650,7 +644,6 @@ describe('SQLite Relational Database & Backend API', () => {
       assert.equal(recRes.totalCandidates, 120);
       assert.equal(recRes.results[0].game.id, 5115);
 
-      // 4. Zero outbound calls to RAWG API or any external host during user requests
       assert.equal(externalCalls.length, 0, `Unexpected external calls: ${externalCalls.join(', ')}`);
     } finally {
       globalThis.fetch = originalFetch;
@@ -671,7 +664,6 @@ describe('SQLite Relational Database & Backend API', () => {
     const base = `http://127.0.0.1:${port}`;
 
     try {
-      // Seed anonymous user data before registration
       app.repo.saveUserPreferences('anon_migrate_1', {
         ...createDefaultPreferences(),
         favoriteGenres: ['indie', 'casual'],
@@ -679,7 +671,6 @@ describe('SQLite Relational Database & Backend API', () => {
       });
       app.repo.saveFeedback({ userId: 'anon_migrate_1', gameId: 1, feedbackType: 'liked' });
 
-      // Reject weak password & invalid email
       const badPass = await fetch(`${base}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -687,7 +678,6 @@ describe('SQLite Relational Database & Backend API', () => {
       });
       assert.equal(badPass.status, 400);
 
-      // Register and migrate anonymous data
       const regRes = await fetch(`${base}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -711,7 +701,6 @@ describe('SQLite Relational Database & Backend API', () => {
       assert.deepEqual(regJson.preferences.favoriteGenres, ['indie', 'casual']);
       assert.equal(regJson.feedbackMap[1], 'liked');
 
-      // Duplicate email returns 409
       const dupRes = await fetch(`${base}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -719,13 +708,11 @@ describe('SQLite Relational Database & Backend API', () => {
       });
       assert.equal(dupRes.status, 409);
 
-      // /api/auth/me restores synced profile
       const meRes = await fetch(`${base}/api/auth/me`, {
         headers: { Authorization: `Bearer ${regJson.token}` },
       });
       assert.equal(meRes.status, 200);
 
-      // Logout revokes token
       const outRes = await fetch(`${base}/api/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${regJson.token}` },
@@ -737,7 +724,6 @@ describe('SQLite Relational Database & Backend API', () => {
       });
       assert.equal(meAfterLogout.status, 401);
 
-      // Wrong password rejected; correct login succeeds
       const badLogin = await fetch(`${base}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -751,6 +737,38 @@ describe('SQLite Relational Database & Backend API', () => {
         body: JSON.stringify({ email: 'player@oasis.dev', password: 'StrongPassword123' }),
       });
       assert.equal(okLogin.status, 200);
+      const loginJson = await okLogin.json() as { user: { id: string }; token: string };
+
+      // IDOR protection: unauthenticated caller cannot touch registered user's preferences or history
+      const unauthPref = await fetch(`${base}/api/preferences`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: loginJson.user.id, preferences: createDefaultPreferences() }),
+      });
+      assert.equal(unauthPref.status, 401);
+
+      const unauthDel = await fetch(`${base}/api/users/${loginJson.user.id}/history`, { method: 'DELETE' });
+      assert.equal(unauthDel.status, 401);
+
+      // Register second user and verify cross-user access returns 403
+      const user2Res = await fetch(`${base}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'other@oasis.dev', password: 'StrongPassword123' }),
+      });
+      const user2 = await user2Res.json() as { token: string };
+      const crossDel = await fetch(`${base}/api/users/${loginJson.user.id}/history`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${user2.token}` },
+      });
+      assert.equal(crossDel.status, 403);
+
+      // Owner with valid token succeeds
+      const ownDel = await fetch(`${base}/api/users/${loginJson.user.id}/history`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${loginJson.token}` },
+      });
+      assert.equal(ownDel.status, 200);
     } finally {
       app.server.close();
       app.db.close();

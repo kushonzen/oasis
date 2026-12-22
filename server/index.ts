@@ -31,6 +31,37 @@ function extractBearerToken(req: http.IncomingMessage): string | null {
   return m ? m[1] : null;
 }
 
+function isRegisteredUserId(db: ReturnType<typeof openOasisDatabase>, userId: string): boolean {
+  const row = db.raw
+    .prepare('SELECT 1 AS found FROM auth_accounts WHERE user_id = ?')
+    .get(userId) as { found?: number } | undefined;
+  return Boolean(row?.found);
+}
+
+// проверяем принадлежность userId текущей сессии (защита от IDOR)
+function resolveAuthorizedUserId(
+  req: http.IncomingMessage,
+  db: ReturnType<typeof openOasisDatabase>,
+  claimedUserId: string | null,
+  strictMatch: boolean = false
+): { ok: true; userId: string | null } | { ok: false; status: number; error: string } {
+  const token = extractBearerToken(req);
+  const sessionUser = getUserBySessionToken(db, token);
+
+  if (sessionUser) {
+    if (strictMatch && claimedUserId && claimedUserId !== sessionUser.id) {
+      return { ok: false, status: 403, error: 'FORBIDDEN' };
+    }
+    return { ok: true, userId: sessionUser.id };
+  }
+
+  if (claimedUserId && isRegisteredUserId(db, claimedUserId)) {
+    return { ok: false, status: 401, error: 'UNAUTHORIZED' };
+  }
+
+  return { ok: true, userId: claimedUserId };
+}
+
 function readJsonBody(req: http.IncomingMessage, maxBytes: number = 1_000_000): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -71,6 +102,7 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown, co
   res.end(JSON.stringify(payload));
 }
 
+// основной сервер api и кэш каталога в памяти
 export function createOasisServer(options?: { dbPath?: string; corsOrigin?: string }) {
   const cfg = getServerConfig();
   const db = openOasisDatabase(options?.dbPath ?? cfg.dbPath);
@@ -82,7 +114,6 @@ export function createOasisServer(options?: { dbPath?: string; corsOrigin?: stri
     ...createOptionalProviders(cfg).map(p => p.meta),
   ];
 
-  // Cache enriched catalog in memory after DB load for sub-10ms recommendation latency
   let cachedCatalog = repo.getAllEnrichedGames();
   const refreshCatalog = () => {
     cachedCatalog = repo.getAllEnrichedGames();
@@ -302,42 +333,62 @@ export function createOasisServer(options?: { dbPath?: string; corsOrigin?: stri
 
       if (method === 'POST' && pathname === '/api/recommend') {
         const body = await readJsonBody(req);
-        const { request, locale, userId } = validateRecommendationRequest(body);
+        const { request, locale, userId: claimedUserId } = validateRecommendationRequest(body);
+        const authCheck = resolveAuthorizedUserId(req, db, claimedUserId);
+        if (!authCheck.ok) {
+          sendJson(res, authCheck.status, { error: authCheck.error }, corsOrigin);
+          return;
+        }
         const output = recommendGames(cachedCatalog, request, locale);
-        const sessionId = repo.saveRecommendationSession(request, output, userId);
+        const sessionId = repo.saveRecommendationSession(request, output, authCheck.userId);
         sendJson(res, 200, { sessionId, ...output }, corsOrigin);
         return;
       }
 
       if (method === 'PUT' && pathname === '/api/preferences') {
         const body = (await readJsonBody(req)) as Record<string, unknown>;
-        const userId = validateUserId(body.userId);
-        if (!userId) {
+        const claimedUserId = validateUserId(body.userId);
+        const authCheck = resolveAuthorizedUserId(req, db, claimedUserId, true);
+        if (!authCheck.ok) {
+          sendJson(res, authCheck.status, { error: authCheck.error }, corsOrigin);
+          return;
+        }
+        if (!authCheck.userId) {
           sendJson(res, 400, { error: 'Valid userId is required' }, corsOrigin);
           return;
         }
         const prefs = validatePreferences(body.preferences);
-        repo.saveUserPreferences(userId, prefs);
-        sendJson(res, 200, { saved: true, userId }, corsOrigin);
+        repo.saveUserPreferences(authCheck.userId, prefs);
+        sendJson(res, 200, { saved: true, userId: authCheck.userId }, corsOrigin);
         return;
       }
 
       if (method === 'POST' && pathname === '/api/feedback') {
         const body = await readJsonBody(req);
         const payload = validateFeedbackPayload(body);
-        const saved = repo.saveFeedback(payload);
+        const authCheck = resolveAuthorizedUserId(req, db, payload.userId, true);
+        if (!authCheck.ok) {
+          sendJson(res, authCheck.status, { error: authCheck.error }, corsOrigin);
+          return;
+        }
+        const saved = repo.saveFeedback({ ...payload, userId: authCheck.userId });
         sendJson(res, 201, { feedback: saved }, corsOrigin);
         return;
       }
 
       const historyMatch = pathname.match(/^\/api\/users\/([^/]+)\/history$/);
       if (method === 'DELETE' && historyMatch) {
-        const userId = validateUserId(historyMatch[1]);
-        if (!userId) {
+        const claimedUserId = validateUserId(historyMatch[1]);
+        if (!claimedUserId) {
           sendJson(res, 400, { error: 'Invalid userId' }, corsOrigin);
           return;
         }
-        const result = repo.deleteUserHistory(userId);
+        const authCheck = resolveAuthorizedUserId(req, db, claimedUserId, true);
+        if (!authCheck.ok) {
+          sendJson(res, authCheck.status, { error: authCheck.error }, corsOrigin);
+          return;
+        }
+        const result = repo.deleteUserHistory(authCheck.userId!);
         sendJson(res, 200, { deleted: true, ...result }, corsOrigin);
         return;
       }
@@ -353,7 +404,6 @@ export function createOasisServer(options?: { dbPath?: string; corsOrigin?: stri
   return { server, db, repo, refreshCatalog, port: cfg.port };
 }
 
-// Direct CLI execution guard
 const isMain = process.argv[1] && process.argv[1].endsWith('index.ts') || (process.argv[1] && process.argv[1].endsWith('index.js'));
 if (isMain) {
   const { server, port, db } = createOasisServer();

@@ -36,7 +36,6 @@ async function main() {
     });
 
     const allGames = repo.getAllEnrichedGames();
-    // Incremental & resumable: only enrich games missing a real description
     const pending = allGames.filter(g => !g.description || g.description.trim().length < 20).slice(0, limit);
 
     console.log(`Enriching ${pending.length} games from RAWG (out of ${allGames.length} total, limit=${limit})...`);
@@ -67,7 +66,6 @@ async function main() {
         console.error(`Failed game ${game.id} (${game.name}):`, err instanceof Error ? err.message : err);
       }
 
-      // Polite rate limiting
       await new Promise(r => setTimeout(r, 220));
     }
 

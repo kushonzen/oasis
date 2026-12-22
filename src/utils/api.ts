@@ -90,7 +90,6 @@ function persistAuth(user: AuthUser, token?: string): void {
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
     if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
   } catch {
-    // Ignore storage errors
   }
 }
 
@@ -99,7 +98,6 @@ export function clearSavedAuth(): void {
     localStorage.removeItem(AUTH_TOKEN_KEY);
     localStorage.removeItem(AUTH_USER_KEY);
   } catch {
-    // Ignore
   }
 }
 
@@ -145,7 +143,6 @@ export async function authLogout(): Promise<void> {
         headers: { Authorization: `Bearer ${token}` },
       });
     } catch {
-      // Ignore network error on logout
     }
   }
   clearSavedAuth();
@@ -234,7 +231,6 @@ export async function fetchGames(): Promise<LoadedCatalog> {
       }
     }
   } catch {
-    // Backend API unavailable (e.g. static Vite preview) — fall back transparently to enriched local cache
   }
 
   const local = getLocalCatalog();
@@ -283,7 +279,6 @@ export async function fetchCatalogPage(
         };
       }
     } catch {
-      // Fallback transparently to local cache
     }
   }
 
@@ -321,6 +316,13 @@ export async function fetchCatalogPage(
   };
 }
 
+function buildAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
+  const token = getSavedAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export async function requestRecommendations(
   catalog: EnrichedGame[],
   request: RecommendationRequest,
@@ -333,7 +335,7 @@ export async function requestRecommendations(
     try {
       const res = await fetch('/api/recommend', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...request, locale, userId }),
         signal: AbortSignal.timeout(3500),
       });
@@ -342,7 +344,6 @@ export async function requestRecommendations(
         return { ...data, mode: 'backend_sqlite' };
       }
     } catch {
-      // Fallback transparently to deterministic client-side engine
     }
   }
 
@@ -361,19 +362,17 @@ export async function submitUserFeedback(params: {
     existing[String(params.gameId)] = params.feedbackType;
     localStorage.setItem(FEEDBACK_LOCAL_KEY, JSON.stringify(existing));
   } catch {
-    // Ignore storage quota errors
   }
 
   try {
     const res = await fetch('/api/feedback', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ ...params, userId }),
       signal: AbortSignal.timeout(2000),
     });
     if (res.ok) return { storedIn: 'backend_sqlite' };
   } catch {
-    // Stored locally
   }
   return { storedIn: 'local_cache' };
 }
@@ -402,7 +401,6 @@ export function saveLocalFavorites(ids: number[]): void {
   try {
     localStorage.setItem(FAVORITES_LOCAL_KEY, JSON.stringify([...new Set(ids)]));
   } catch {
-    // Ignore
   }
 }
 
@@ -419,18 +417,16 @@ export async function saveUserPreferencesEverywhere(prefs: UserPreferences): Pro
   try {
     localStorage.setItem(PREFS_LOCAL_KEY, JSON.stringify(prefs));
   } catch {
-    // Ignore
   }
   const userId = getActiveUserId();
   try {
     await fetch('/api/preferences', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ userId, preferences: prefs }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {
-    // Offline fallback already saved locally
   }
 }
 
@@ -441,14 +437,13 @@ export async function clearUserHistory(): Promise<void> {
     localStorage.removeItem(FAVORITES_LOCAL_KEY);
     localStorage.removeItem(PREFS_LOCAL_KEY);
   } catch {
-    // Ignore
   }
   try {
     await fetch(`/api/users/${encodeURIComponent(userId)}/history`, {
       method: 'DELETE',
+      headers: buildAuthHeaders(),
       signal: AbortSignal.timeout(2000),
     });
   } catch {
-    // Ignore when backend offline
   }
 }

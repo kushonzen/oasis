@@ -20,10 +20,6 @@ export {
   recallOverlap,
 };
 
-/**
- * Backward-compatible non-mutating wrapper preserving the original signature.
- * Internally converts legacy inputs to the modernized recommendation engine.
- */
 export function scoreGames(games: LegacyGame[], user: UserMetrics, atmosphere: Atmosphere): EnrichedGame[] {
   const enriched: EnrichedGame[] = games.map(g => enrichLegacyGame(g));
   const minutesMap = [25, 45, 70, 95, 130];

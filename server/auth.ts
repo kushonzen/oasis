@@ -94,10 +94,7 @@ export function getUserBySessionToken(db: OasisDatabase, token: string | null | 
   };
 }
 
-/**
- * Migrates anonymous user data (preferences, hardware, favorites, feedback, sessions)
- * seamlessly into a newly registered account inside a transaction.
- */
+// переносим данные анонимного профиля в новый аккаунт
 function migrateAnonymousData(db: OasisDatabase, fromAnonId: string, toUserId: string): void {
   if (!fromAnonId || fromAnonId === toUserId) return;
 
@@ -206,7 +203,6 @@ export function sanitizeAvatarUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  // Allow small base64 image data URLs uploaded from PC (strictly image MIME + size cap)
   if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
     return trimmed.length <= 260_000 ? trimmed : null;
   }

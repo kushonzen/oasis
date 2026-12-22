@@ -1,10 +1,6 @@
 import type { EnrichedGame } from '../../src/core/types.ts';
 import { computeDataCompleteness } from '../../src/core/semanticEnrichment.ts';
 
-/**
- * Normalizes a game title for conservative cross-source matching
- * (removes trademark symbols, punctuation, extra whitespace).
- */
 export function normalizeGameKey(name: string): string {
   return name
     .toLowerCase()
@@ -13,10 +9,6 @@ export function normalizeGameKey(name: string): string {
     .trim();
 }
 
-/**
- * Deduplicates and merges partial game records from multiple sources
- * honoring source priority (higher priority wins for conflicting scalar fields).
- */
 export function mergeGameRecords(
   existing: EnrichedGame,
   incoming: Partial<EnrichedGame>,

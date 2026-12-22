@@ -83,7 +83,6 @@ function parseRequirementRows(req: {
       .replace(/<[^>]+>/g, ' ')
       .replace(/^\s*(minimum|recommended)\s*:?\s*/i, '')
       .replace(/\r/g, '')
-      // Split single-line RAWG blobs before known requirement labels
       .replace(
         /\s*(?=\b(?:OS|Processor|CPU|Memory|RAM|Graphics|GPU|DirectX|Network|Storage|HDD Space|Hard Drive|Sound Card|Additional Notes)\s*:)/gi,
         '\n'
@@ -161,7 +160,6 @@ export const GameDetailModal: React.FC<Props> = ({
       }}
     >
       <div className="glass-panel" style={{ maxWidth: '960px', margin: '0 auto', padding: 0, overflow: 'hidden' }}>
-        {/* Atmospheric header backdrop */}
         <div style={{ position: 'relative', minHeight: '240px', display: 'flex', alignItems: 'flex-end' }}>
           {game.background_image && (
             <img
@@ -265,7 +263,6 @@ export const GameDetailModal: React.FC<Props> = ({
         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {activeTab === 'overview' && (
             <>
-              {/* Personalized Explanation */}
               {recommendation && (
                 <section>
                   <h3 className="section-heading">{isEn ? 'Why this game is recommended' : 'Чому рекомендована ця гра'}</h3>
@@ -306,7 +303,6 @@ export const GameDetailModal: React.FC<Props> = ({
                 </section>
               )}
 
-              {/* Description & Metadata */}
               {game.description && (
                 <section>
                   <h3 className="section-heading">{isEn ? 'Description' : 'Опис'}</h3>
@@ -314,7 +310,6 @@ export const GameDetailModal: React.FC<Props> = ({
                 </section>
               )}
 
-              {/* Mechanics & Settings */}
               {(game.mechanics.length > 0 || game.settings.length > 0) && (
                 <section>
                   <h3 className="section-heading"><Database size={15} /> {isEn ? 'Mechanics & Setting' : 'Механіки та сеттинг'}</h3>
@@ -325,7 +320,6 @@ export const GameDetailModal: React.FC<Props> = ({
                 </section>
               )}
 
-              {/* Feedback actions */}
               <section style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '18px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                   <span style={{ fontSize: '0.84rem', color: '#98a2b3' }}>

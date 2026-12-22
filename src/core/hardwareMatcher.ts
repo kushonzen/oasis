@@ -17,10 +17,6 @@ function estimateGpuTierFromName(gpuName?: string | null): number | null {
   return null;
 }
 
-/**
- * Evaluates PC hardware specs against a game's minimum & recommended requirements.
- * Never fabricates missing requirements — returns `compatible: null` when unknown.
- */
 export function evaluateHardwareCompatibility(
   pcSpecs: PcSpecs | null | undefined,
   requirements: SystemRequirements[]

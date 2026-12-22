@@ -34,11 +34,6 @@ export const MOOD_OPTIONS: MoodOption[] = [
   { key: 'neutral', label: { ru: 'Нейтрально', uk: 'Нейтрально', en: 'Neutral' } },
 ];
 
-/**
- * Desired emotions directly express the gameplay experience the user WANTS NOW.
- * They intentionally override assumptions inferred from currentMood (e.g. a tired
- * user who chooses "adrenaline" gets high dynamism, NOT forced cozy games).
- */
 export const DESIRED_EMOTION_OPTIONS: DesiredEmotionOption[] = [
   {
     key: 'relax',
@@ -107,10 +102,6 @@ export const DESIRED_EMOTION_OPTIONS: DesiredEmotionOption[] = [
   },
 ];
 
-/**
- * Soft baseline hints from current mood ONLY used when the user has NOT
- * specified explicit desired emotions or conflicting desires.
- */
 const MOOD_FALLBACK_HINTS: Record<MoodPreset, EmotionalTraitVector> = {
   stressed: { relaxing: 0.75, frustration: 0.15, competitiveStress: 0.1 },
   tired: { concentrationRequired: 0.25, frustration: 0.2, intellectualLoad: 0.3 },
@@ -162,13 +153,7 @@ export function createDefaultSessionContext(atmosphere: Atmosphere = 'night'): S
   };
 }
 
-/**
- * Separates current mood from desired experience cleanly:
- * 1. Start from soft mood hints ONLY if no desired emotions were chosen.
- * 2. Average all explicitly chosen desired emotions (strong priority).
- * 3. Apply explicit desire sliders (relax / adrenaline / escape / complexity / energy).
- * 4. Apply explicit manual trait overrides last.
- */
+// отделяем текущее настроение от желаемого опыта
 export function buildTargetEmotionalProfile(context: SessionContext): {
   target: EmotionalTraitVector;
   moodVsDesiredConflict: boolean;
@@ -184,7 +169,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
 
   const hasDesired = context.desiredEmotions.length > 0;
 
-  // 1. Current mood provides soft priors only when user hasn't picked desired emotions
   if (context.currentMood && context.currentMood !== 'neutral') {
     const moodHints = MOOD_FALLBACK_HINTS[context.currentMood] ?? {};
     const moodWeight = hasDesired ? 0.15 : 0.7;
@@ -193,7 +177,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
     }
   }
 
-  // 2. Desired emotions strongly drive the target profile
   for (const desiredKey of context.desiredEmotions) {
     const vec = DESIRED_MAP.get(desiredKey);
     if (!vec) continue;
@@ -202,7 +185,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
     }
   }
 
-  // Detect intentional distinction between current state and desired experience
   const isLowState =
     context.currentMood === 'tired' ||
     context.currentMood === 'stressed' ||
@@ -217,7 +199,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
 
   const moodVsDesiredConflict = Boolean(isLowState && wantsHighIntensity);
 
-  // 3. Explicit sliders refine or override mood defaults
   if (context.energyLevel !== null && !moodVsDesiredConflict) {
     const energyNorm = clamp01((context.energyLevel - 1) / 4);
     add('dynamism', energyNorm, hasDesired ? 0.35 : 0.8);
@@ -226,7 +207,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
 
   if (context.fatigueLevel !== null && !wantsHighIntensity) {
     const fatigueNorm = clamp01((context.fatigueLevel - 1) / 4);
-    // Higher fatigue slightly lowers desired frustration/concentration unless user wants challenge
     add('frustration', Math.max(0.08, 0.55 - fatigueNorm * 0.45), 0.35);
     add('concentrationRequired', Math.max(0.18, 0.7 - fatigueNorm * 0.45), 0.3);
   }
@@ -275,7 +255,6 @@ export function buildTargetEmotionalProfile(context: SessionContext): {
     target[k] = Math.round(clamp01(sum / weight) * 1000) / 1000;
   }
 
-  // 4. Explicit manual trait overrides take absolute precedence
   if (context.targetTraits) {
     for (const [k, v] of Object.entries(context.targetTraits)) {
       if (typeof v === 'number' && Number.isFinite(v)) {
